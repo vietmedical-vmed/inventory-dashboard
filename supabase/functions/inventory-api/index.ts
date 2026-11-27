@@ -20,7 +20,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 
 const RPC_DOC = new Set([
   "ds_snapshot", "ds_khoi", "ds_thang", "ds_ten_hien_thi", "ds_ton_kho_ky",
-  "bao_cao", "thong_tin_snapshot", "chi_tiet", "kiem_tra", "ds_giai_trinh",
+  "bao_cao", "thong_tin_snapshot", "chi_tiet", "kiem_tra", "ds_giai_trinh", "tong_hop_giai_trinh",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
 const RPC_GHI = new Set(["luu_giai_trinh"]);

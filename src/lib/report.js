@@ -121,6 +121,37 @@ export async function layGiaiTrinh(cycledate, loai) {
   return new Map(rows.map((r) => [r.ma_bravo, r]))
 }
 
+// Nhóm hàng giải trình, gom theo loại hàng cho màn tổng hợp tiến độ
+export const NHOM_GIAI_TRINH = [
+  {
+    key: 'hsd',
+    label: 'Cận date (HSD)',
+    color: 'var(--st-warning)',
+    loai: [
+      { key: 'hsd_6_12t', label: 'HSD 6-12 tháng' },
+      { key: 'hsd_duoi_6t', label: 'HSD dưới 6 tháng' },
+    ],
+  },
+  { key: 'het_han', label: 'Hết date, hỏng', color: 'var(--st-critical)', loai: [{ key: 'het_han', label: 'Hết date, hỏng' }] },
+  {
+    key: 'clc',
+    label: 'Chậm luân chuyển',
+    color: 'var(--st-clc)',
+    loai: [
+      { key: 'clc_tren_24t', label: 'Tồn kho trên 24T' },
+      { key: 'clc_tren_12t', label: 'Tồn kho trên 12T' },
+    ],
+  },
+]
+
+/** Mỗi mã Bravo trong 1 nhóm cần giải trình của snapshot, kèm giải trình của tháng (nếu có). */
+export const layTongHopGiaiTrinh = async (cycledate, khoi) =>
+  (await rpc('tong_hop_giai_trinh', { p_cycledate: cycledate, p_khoi: khoi })).map((r) => ({
+    ...r,
+    gia_tri: Number(r.gia_tri) || 0,
+    so_lo: Number(r.so_lo) || 0,
+  }))
+
 /** Ghi cùng nội dung cho nhiều mã; nội dung rỗng = xoá. */
 export const luuGiaiTrinh = (cycledate, loai, maBravo, noiDung) =>
   rpc('luu_giai_trinh', { p_cycledate: cycledate, p_loai: loai, p_ma_bravo: maBravo, p_noi_dung: noiDung })

@@ -3,6 +3,7 @@ import ReportTable from './components/ReportTable'
 import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
+import GiaiTrinhTongHop from './components/GiaiTrinhTongHop'
 import Login from './components/Login'
 import { CanhBaoTonDong, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
@@ -32,6 +33,7 @@ const tenKhoi = (s) => s.toLocaleLowerCase('vi').replace(/(^|\s)(\S)/g, (_, a, b
 const TABS = [
   { key: 'excel', label: 'Tổng quan', sub: 'Tồn kho hàng đang kinh doanh theo BU / nhóm SP, bố cục như file báo cáo Excel' },
   { key: 'so_sanh', label: 'Xu hướng tồn kho', sub: 'Tổng tồn kho hàng đang KD qua các kỳ' },
+  { key: 'giai_trinh', label: 'Tiến độ giải trình', sub: 'Mã cần giải trình theo loại hàng: cận date, hết date / hỏng, chậm luân chuyển' },
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
 
@@ -158,7 +160,12 @@ function Dashboard({ user, onDangXuat }) {
   }, [data, khoi, cycledate])
 
   const onDrill = useCallback((d) => setDrill(d), [])
-  const closeDrill = useCallback(() => setDrill(null), [])
+  // Đóng drawer chi tiết: tải lại tổng hợp giải trình (có thể vừa ghi giải trình trong drawer)
+  const [gtVer, setGtVer] = useState(0)
+  const closeDrill = useCallback(() => {
+    setDrill(null)
+    setGtVer((v) => v + 1)
+  }, [])
 
   const k = view?.model.khoi
   const cb = view?.canhBao
@@ -305,6 +312,8 @@ function Dashboard({ user, onDangXuat }) {
 
             {tab === 'kiem_tra' ? (
               <DataCheck cycledate={cycledate} khoi={khoi} />
+            ) : tab === 'giai_trinh' ? (
+              <GiaiTrinhTongHop cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
             ) : tab === 'excel' ? (
               <div className="space-y-4">
                 {view.model.bus.map((g) => (
