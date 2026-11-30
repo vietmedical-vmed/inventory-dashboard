@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     let body: Record<string, unknown>;
     try { body = await req.json(); } catch { throw new HttpError(400, "bad_body"); }
 
-    const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", (Deno.env.get("SERVICE_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) ?? "");
     const user = await requireUser(db, req.headers.get("x-portal-token") ?? "", secret);
     const fn = String(body.fn ?? "");
 
