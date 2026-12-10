@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import ReportTable, { NEN_GIAI_TRINH } from './components/ReportTable'
+import ReportTable, { MAU_GIAI_TRINH } from './components/ReportTable'
 import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
@@ -325,7 +325,7 @@ function Dashboard({ user, onDangXuat }) {
                     right={
                       <span className="text-[11px] text-slate-400">
                         Đơn vị: triệu VNĐ · bấm ô số để xem chi tiết lô ·{' '}
-                        <span className={`${NEN_GIAI_TRINH} text-slate-700`}>số phải giải trình</span>
+                        <span className={`${MAU_GIAI_TRINH} font-semibold`}>số phải giải trình</span>
                       </span>
                     }
                   >

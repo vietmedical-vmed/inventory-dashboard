@@ -20,8 +20,8 @@ const MAU = {
   he_so: { th: '!bg-violet-600', td: 'text-violet-700' },
 }
 
-// Số thuộc nhóm phải giải trình (HSD 6-12T, dưới 6T, hết date, CLC trên 24T, trên 12T): tô cam riêng con số
-export const NEN_GIAI_TRINH = 'rounded bg-orange-300 px-1'
+// Số thuộc nhóm phải giải trình (HSD 6-12T, dưới 6T, hết date, CLC trên 24T, trên 12T): chữ màu cam
+export const MAU_GIAI_TRINH = 'text-orange-600'
 
 const th = 'border border-white/30 px-2 py-1.5 font-semibold text-white text-[11px] leading-tight align-middle'
 const tdl = 'border border-slate-200 px-3 py-1.5 whitespace-nowrap text-left'
@@ -37,11 +37,11 @@ function DongSo({ r, drill, onDrill }) {
         return (
           <td
             key={c.key}
-            className={`${td} ${c.tong ? 'bg-slate-50 font-semibold' : ''} ${MAU[c.key]?.td ?? ''} ${click ? 'cursor-pointer hover:text-blue-600 hover:underline' : ''}`}
+            className={`${td} ${c.tong ? 'bg-slate-50 font-semibold' : ''} ${gt ? MAU_GIAI_TRINH : MAU[c.key]?.td ?? ''} ${click ? 'cursor-pointer hover:text-blue-600 hover:underline' : ''}`}
             onClick={click ? () => onDrill({ ...drill, cot: c.key === 'tong_kd' ? null : c.key, label: c.label }) : undefined}
             title={click ? (gt ? 'Phải giải trình · xem chi tiết lô' : 'Xem chi tiết lô') : undefined}
           >
-            {gt ? <span className={NEN_GIAI_TRINH}>{fmtTr(v)}</span> : fmtTr(v)}
+            {fmtTr(v)}
           </td>
         )
       })}
