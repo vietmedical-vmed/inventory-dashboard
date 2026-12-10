@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import ReportTable from './components/ReportTable'
+import ReportTable, { NEN_GIAI_TRINH } from './components/ReportTable'
 import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
@@ -322,7 +322,12 @@ function Dashboard({ user, onDangXuat }) {
                     key={g.bu}
                     title={g.ten}
                     subtitle={`Tồn ${fmtTr(g.tong.tong_kd)} triệu VNĐ ~ ${fmtPct(k.tong_kd ? g.tong.tong_kd / k.tong_kd : null)} tổng tồn khối ${tenKhoiCau(khoi)}`}
-                    right={<span className="text-[11px] text-slate-400">Đơn vị: triệu VNĐ · bấm ô số để xem chi tiết lô</span>}
+                    right={
+                      <span className="text-[11px] text-slate-400">
+                        Đơn vị: triệu VNĐ · bấm ô số để xem chi tiết lô ·{' '}
+                        <span className={`${NEN_GIAI_TRINH} rounded px-1 text-slate-700`}>ô phải giải trình</span>
+                      </span>
+                    }
                   >
                     <ReportTable g={g} onDrill={onDrill} />
                   </Panel>

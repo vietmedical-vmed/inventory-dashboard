@@ -1,4 +1,4 @@
-import { COT_CLC, COT_HSD, COT_XAU } from '../lib/report'
+import { COT_CLC, COT_HSD, COT_XAU, LOAI_GIAI_TRINH } from '../lib/report'
 import { fmtHs, fmtPct, fmtTr } from '../lib/format'
 
 // Cột giá trị kỳ này (có drill-down), theo thứ tự trong file Excel
@@ -20,6 +20,9 @@ const MAU = {
   he_so: { th: '!bg-violet-600', td: 'text-violet-700' },
 }
 
+// Ô số thuộc nhóm phải giải trình (HSD 6-12T, dưới 6T, hết date, CLC trên 24T, trên 12T) tô vàng cam
+export const NEN_GIAI_TRINH = 'bg-amber-200'
+
 const th = 'border border-white/30 px-2 py-1.5 font-semibold text-white text-[11px] leading-tight align-middle'
 const tdl = 'border border-slate-200 px-3 py-1.5 whitespace-nowrap text-left'
 const td = 'border border-slate-200 px-2 py-1.5 text-right num whitespace-nowrap'
@@ -30,12 +33,13 @@ function DongSo({ r, drill, onDrill }) {
       {COT_SO.map((c) => {
         const v = r[c.key]
         const click = onDrill && Math.abs(v) >= 0.5
+        const gt = LOAI_GIAI_TRINH.has(c.key) && Math.abs(v) >= 0.5
         return (
           <td
             key={c.key}
-            className={`${td} ${c.tong ? 'bg-slate-50 font-semibold' : ''} ${MAU[c.key]?.td ?? ''} ${click ? 'cursor-pointer hover:text-blue-600 hover:underline' : ''}`}
+            className={`${td} ${gt ? NEN_GIAI_TRINH : c.tong ? 'bg-slate-50 font-semibold' : ''} ${MAU[c.key]?.td ?? ''} ${click ? 'cursor-pointer hover:text-blue-600 hover:underline' : ''}`}
             onClick={click ? () => onDrill({ ...drill, cot: c.key === 'tong_kd' ? null : c.key, label: c.label }) : undefined}
-            title={click ? 'Xem chi tiết lô' : undefined}
+            title={click ? (gt ? 'Phải giải trình · xem chi tiết lô' : 'Xem chi tiết lô') : undefined}
           >
             {fmtTr(v)}
           </td>
