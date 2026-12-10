@@ -45,7 +45,8 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
 
 Quy tắc phân loại (giống công thức Excel):
 
-- **Trạng thái** theo đuôi mã kho: `GU` gửi, `HH` hết hạn, `HU*` chờ hủy, `KT*` lỗi/kiểm tra, còn lại đạt.
+- **Trạng thái** theo đuôi mã kho: `GU` gửi, `HH` hết hạn, `HU*` chờ hủy, đuôi có chữ `KT` (`KT`, `22KT`, `KT-CTCH`) lỗi/kiểm tra, còn lại đạt
+  (đuôi = phần sau dấu chấm cuối; khớp cột "PL kho" của file tài chính, migration `20261030000009_kho_kiem_tra.sql`).
   Lô có HSD hết hạn luôn tính vào "hết date".
 - **HSD** theo `warninghsd` (`Hết Hạn`, `< 6 Tháng`, `< 12 Tháng`, còn lại = trên 12T / không HSD);
   nếu trống mà có `expirydate` thì tính theo ngày snapshot.
@@ -80,6 +81,7 @@ Cần Supabase CLI đã đăng nhập và `supabase link --project-ref nrfxymnfm
 python scripts/nap_excel.py --file "BaoCao_TonKho_NgoaiKhoa_31_10_2026.xlsx"
 ```
 
+File chỉ có sheet `DuLieu_goc` (không có sheet báo cáo) thì chỉ nạp master; cách viết nhóm SP lấy theo DB.
 Mã không đổi thuộc tính giữ phiên bản cũ; mã mới hoặc đổi giá/phân loại sinh thêm 1 dòng với
 `updated_at` = ngày báo cáo (lấy từ tên file, hoặc `--ky YYYY-MM-DD`). Chạy lại cùng file không sinh dòng trùng.
 

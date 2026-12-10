@@ -210,7 +210,7 @@ export default function DataCheck({ cycledate, khoi }) {
           ]}
         />
         <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400">
-          Phân loại theo đuôi mã kho: GU = gửi, HH = hết hạn, HU = hủy, KT = kiểm tra, còn lại = đạt.
+          Phân loại theo đuôi mã kho: GU = gửi, HH = hết hạn, HU = hủy, có chữ KT (KT, 22KT, KT-CTCH) = kiểm tra, còn lại = đạt.
         </p>
       </Muc>
 

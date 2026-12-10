@@ -19,6 +19,7 @@ Cách chạy (cần Supabase CLI đã `supabase link`):
 """
 import argparse
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -112,8 +113,12 @@ def doc_master(wb, ten_nhom_chuan):
 
 
 def doc_bao_cao(wb_f, wb_v, khoi_du_lieu, ky):
-    """Đọc sheet báo cáo (sheet thứ 2): thứ tự nhóm, GV bán TB, số liệu kỳ này + kỳ trước."""
-    ten_sheet = [s for s in wb_v.sheetnames if s != SHEET_RAW][0]
+    """Đọc sheet báo cáo (sheet thứ 2): thứ tự nhóm, GV bán TB, số liệu kỳ này + kỳ trước.
+    File chỉ có DuLieu_goc thì trả về None."""
+    khac = [s for s in wb_v.sheetnames if s != SHEET_RAW]
+    if not khac:
+        return None
+    ten_sheet = khac[0]
     wf, wv = wb_f[ten_sheet], wb_v[ten_sheet]
     val = lambda c: wv[c].value
     # cột kỳ trước: V5.. (dd/mm/yyyy)
@@ -185,6 +190,29 @@ def doc_bao_cao(wb_f, wb_v, khoi_du_lieu, ky):
     return thu_tu, gv, tkk
 
 
+def chay_sql(sql):
+    """Chạy 1 câu SQL qua Supabase CLI, trả về list dòng."""
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run(["supabase", "db", "query", "--linked", sql], cwd=root, capture_output=True,
+                       text=True, encoding="utf-8", shell=os.name == "nt")
+    if r.returncode != 0 or '"error"' in r.stdout or "{" not in r.stdout:
+        sys.exit(f"Lỗi khi chạy SQL:\n{r.stdout}\n{r.stderr}")
+    return json.loads(r.stdout[r.stdout.index("{"):])["rows"]
+
+
+def ten_nhom_tu_db(khoi):
+    """Tên nhóm SP chuẩn (theo thứ tự báo cáo, rồi master hiện có) của khối, khoá chữ thường."""
+    rows = chay_sql(
+        "select nhom_sp, 1 as uu_tien from app_inventory.dm_nhom_bao_cao where khoi = " + q(khoi)
+        + " union all select distinct nhom_sp, 2 from app_inventory.dm_hang_ton_kho where khoi = " + q(khoi)
+        + " order by uu_tien")
+    out = {}
+    for r in rows:
+        if r["nhom_sp"]:
+            out.setdefault(r["nhom_sp"].lower(), r["nhom_sp"])
+    return out
+
+
 def build_sql(master, thu_tu, gv, tkk, khoi, ky, nguon):
     files = []
     hieu_luc = f"{ky.isoformat()} 00:00:00+07"
@@ -226,7 +254,8 @@ on conflict (ma_bravo, updated_at) do update
                                 for k, b, n, ct, v in tkk)
                    + "\non conflict (ky, khoi, bu, nhom_sp, chi_tieu) do update"
                      " set gia_tri = excluded.gia_tri, nguon = excluded.nguon, updated_at = now();")
-    files.append("\n\n".join(sql))
+    if sql:
+        files.append("\n\n".join(sql))
     return files
 
 
@@ -251,8 +280,15 @@ def main():
         sys.exit(f"File cần đúng 1 khối, đang có: {khoi_vals}")
     khoi = khoi_vals.pop()
 
-    thu_tu, gv, tkk = doc_bao_cao(wb_f, wb_v, khoi, ky)
-    ten_nhom_chuan = {n.lower(): n for _, n, _ in thu_tu}
+    bao_cao = doc_bao_cao(wb_f, wb_v, khoi, ky)
+    if bao_cao:
+        thu_tu, gv, tkk = bao_cao
+        ten_nhom_chuan = {n.lower(): n for _, n, _ in thu_tu}
+    else:
+        # file chỉ có DuLieu_goc: chỉ nạp master, cách viết nhóm SP lấy theo DB
+        thu_tu, gv, tkk = [], [], []
+        ten_nhom_chuan = ten_nhom_tu_db(khoi)
+        print(f"  không có sheet báo cáo: chỉ nạp master ({len(ten_nhom_chuan)} tên nhóm SP chuẩn từ DB)")
     master = doc_master(wb_v, ten_nhom_chuan)
     print(f"  master: {len(master)} mã | nhóm báo cáo: {len(thu_tu)} | GV bán TB: {len(gv)} | ton_kho_ky: {len(tkk)} dòng")
 
