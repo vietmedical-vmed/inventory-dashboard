@@ -325,7 +325,7 @@ function Dashboard({ user, onDangXuat }) {
                     right={
                       <span className="text-[11px] text-slate-400">
                         Đơn vị: triệu VNĐ · bấm ô số để xem chi tiết lô ·{' '}
-                        <span className={`${NEN_GIAI_TRINH} rounded px-1 text-slate-700`}>ô phải giải trình</span>
+                        <span className={`${NEN_GIAI_TRINH} text-slate-700`}>số phải giải trình</span>
                       </span>
                     }
                   >
