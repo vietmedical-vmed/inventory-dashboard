@@ -19,7 +19,7 @@ export function cotTheoTab(tab, periods) {
   switch (tab) {
     case 'so_sanh':
       return [
-        ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtNgay(p.ky), sub: p.nguon === 'Đã chốt' ? null : p.nguon === 'Chưa có số liệu' ? 'chưa có' : 'ước tính', val: (r) => r.lich_su[i], fmt: 'tr', muted: true })),
+        ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtNgay(p.ky), sub: p.nguon === 'Chưa có số liệu' ? 'chưa có' : null, val: (r) => r.lich_su[i], fmt: 'tr', muted: true })),
         { key: 'tong_kd', label: 'Kỳ này', val: (r) => r.tong_kd, fmt: 'tr', strong: true, drill: null },
         { key: 'xu_huong', label: 'Xu hướng 4 kỳ', val: (r) => [...r.lich_su, r.tong_kd], fmt: 'spark' },
         { key: 'd_tr', label: `Δ so ${p3 ? fmtNgay(p3.ky) : 'kỳ trước'}`, val: (r) => (r.ky_truoc == null ? null : r.tong_kd - r.ky_truoc), fmt: 'deltaTr' },
