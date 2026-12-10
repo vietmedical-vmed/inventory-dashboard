@@ -26,11 +26,15 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
 }
 
 /** Hộp nhập giải trình cho các mã đã chọn. */
-function GiaiTrinhModal({ ma, giaTriCu, thangCu, nhom, onClose, onLuu }) {
+function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
   const [text, setText] = useState(giaTriCu)
   const [thang, setThang] = useState(thangCu)
   const [dangLuu, setDangLuu] = useState(false)
   const [loi, setLoi] = useState(null)
+  // Bật sau lần bấm Lưu đầu tiên để tô đỏ ô còn trống
+  const [daThu, setDaThu] = useState(false)
+  const thieuText = !text.trim()
+  const thieuThang = !thang
 
   useEffect(() => {
     const k = (e) => {
@@ -43,15 +47,29 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, nhom, onClose, onLuu }) {
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
 
-  const luu = async () => {
+  const ghi = async (noiDung, thangDk) => {
     setDangLuu(true)
     setLoi(null)
     try {
-      await onLuu(text, thang)
+      await onLuu(noiDung, thangDk)
     } catch (e) {
       setLoi(e.message)
       setDangLuu(false)
     }
+  }
+
+  // Cả 2 trường bắt buộc
+  const luu = () => {
+    setDaThu(true)
+    if (thieuText || thieuThang) {
+      setLoi(thieuText && thieuThang ? 'Nhập nội dung giải trình và tháng dự kiến.' : thieuText ? 'Nhập nội dung giải trình.' : 'Chọn tháng dự kiến.')
+      return
+    }
+    ghi(text, thang)
+  }
+
+  const xoa = () => {
+    if (window.confirm(`Xoá giải trình của ${ma.length} mã đã chọn?`)) ghi('', '')
   }
 
   return (
@@ -67,6 +85,9 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, nhom, onClose, onLuu }) {
         <div className="text-xs text-slate-500">Giải trình · {nhom}</div>
         <div className="mb-2 font-semibold text-slate-800">{fmtSo(ma.length)} mã vật tư đã chọn</div>
         <div className="mb-3 max-h-20 overflow-auto font-mono text-[11px] leading-relaxed text-slate-500">{ma.join(', ')}</div>
+        <div className="mb-1 text-[13px] font-semibold text-slate-700">
+          Nội dung giải trình <span className="text-red-600">*</span>
+        </div>
         <textarea
           autoFocus
           value={text}
@@ -76,10 +97,14 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, nhom, onClose, onLuu }) {
           }}
           rows={5}
           placeholder="Nhập nội dung giải trình (nguyên nhân, kế hoạch xử lý, thời hạn…)"
-          className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          aria-required="true"
+          aria-invalid={daThu && thieuText}
+          className={`w-full rounded-md border px-2.5 py-2 text-sm focus:border-blue-500 focus:outline-none ${daThu && thieuText ? 'border-red-500' : 'border-slate-300'}`}
         />
         <label className="mt-2 flex items-center gap-2 text-[13px] text-slate-700">
-          <span className="font-semibold">Tháng dự kiến</span>
+          <span className="font-semibold">
+            Tháng dự kiến <span className="text-red-600">*</span>
+          </span>
           <input
             type="month"
             value={thang}
@@ -87,19 +112,26 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, nhom, onClose, onLuu }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !dangLuu) luu()
             }}
-            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none"
+            aria-required="true"
+            aria-invalid={daThu && thieuThang}
+            className={`rounded-md border px-2 py-1 text-sm focus:border-blue-500 focus:outline-none ${daThu && thieuThang ? 'border-red-500' : 'border-slate-300'}`}
           />
-          {thang && (
-            <button type="button" onClick={() => setThang('')} className="text-[11px] text-slate-400 hover:text-slate-600">
-              Xoá tháng
-            </button>
-          )}
         </label>
         <div className="mt-1 text-[11px] text-slate-400">
-          {ma.length > 1 ? 'Cùng một nội dung cho tất cả mã đã chọn. ' : ''}Để trống rồi lưu = xoá giải trình. Ctrl+Enter để lưu.
+          {ma.length > 1 ? 'Cùng một nội dung cho tất cả mã đã chọn. ' : ''}Bắt buộc nhập cả 2 trường. Ctrl+Enter để lưu.
         </div>
         {loi && <div className="mt-2 text-[12px] text-red-600">{loi}</div>}
         <div className="mt-3 flex justify-end gap-2">
+          {coCu && (
+            <button
+              type="button"
+              disabled={dangLuu}
+              onClick={xoa}
+              className="mr-auto rounded-md px-3 py-1.5 text-[13px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+            >
+              Xoá giải trình
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -354,6 +386,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
           ma={maChon}
           giaTriCu={noiDungChung}
           thangCu={thangChung}
+          coCu={maChon.some((m) => gt.has(m))}
           nhom={drill.label}
           onClose={() => setMoGt(false)}
           onLuu={luu}
