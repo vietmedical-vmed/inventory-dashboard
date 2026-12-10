@@ -275,41 +275,43 @@ function Dashboard({ user, onDangXuat }) {
 
         {view && (
           <>
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)]">
-              <TongCard k={k} periods={data.periods} />
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <StatCard
-                  label="Hàng xấu (hết date + hủy + lỗi)"
-                  swatch="var(--st-critical)"
-                  value={fmtTy(k.xau)}
-                  unit="tỷ"
-                  sub={k.tong_kd ? `${fmtPct(k.xau / k.tong_kd)} tổng tồn` : null}
-                  warn={k.tong_kd && k.xau / k.tong_kd > NGUONG.pct_xau}
-                />
-                <StatCard
-                  label="Chậm luân chuyển (CLC)"
-                  swatch="var(--st-clc)"
-                  value={fmtTy(k.clc)}
-                  unit="tỷ"
-                  sub={k.tong_kd ? `${fmtPct(k.clc / k.tong_kd)} tổng tồn` : null}
-                  warn={k.tong_kd && k.clc / k.tong_kd > NGUONG.pct_clc}
-                />
-                <StatCard
-                  label="% tồn đọng / tổng tồn"
-                  swatch="var(--st-warning)"
-                  value={tdNay?.ton_dong != null && tdNay.tong_kd ? fmtPct(tdNay.ton_dong / tdNay.tong_kd) : '–'}
-                  sub={tdTruoc?.ton_dong != null && tdTruoc.tong_kd ? `kỳ trước ${fmtPct(tdTruoc.ton_dong / tdTruoc.tong_kd)}` : 'HH + chờ hủy + lỗi + CLC'}
-                />
-                <StatCard
-                  label="Hệ số tồn kho TB"
-                  swatch="var(--s1)"
-                  value={fmtHs(k.he_so) || '–'}
-                  unit="tháng"
-                  sub={info ? `${fmtSo(info.so_dong)} dòng snapshot` : null}
-                  warn={k.he_so > NGUONG.he_so}
-                />
+            {tab !== 'kiem_tra' && (
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)]">
+                <TongCard k={k} periods={data.periods} />
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <StatCard
+                    label="Hàng xấu (hết date + hủy + lỗi)"
+                    swatch="var(--st-critical)"
+                    value={fmtTy(k.xau)}
+                    unit="tỷ"
+                    sub={k.tong_kd ? `${fmtPct(k.xau / k.tong_kd)} tổng tồn` : null}
+                    warn={k.tong_kd && k.xau / k.tong_kd > NGUONG.pct_xau}
+                  />
+                  <StatCard
+                    label="Chậm luân chuyển (CLC)"
+                    swatch="var(--st-clc)"
+                    value={fmtTy(k.clc)}
+                    unit="tỷ"
+                    sub={k.tong_kd ? `${fmtPct(k.clc / k.tong_kd)} tổng tồn` : null}
+                    warn={k.tong_kd && k.clc / k.tong_kd > NGUONG.pct_clc}
+                  />
+                  <StatCard
+                    label="% tồn đọng / tổng tồn"
+                    swatch="var(--st-warning)"
+                    value={tdNay?.ton_dong != null && tdNay.tong_kd ? fmtPct(tdNay.ton_dong / tdNay.tong_kd) : '–'}
+                    sub={tdTruoc?.ton_dong != null && tdTruoc.tong_kd ? `kỳ trước ${fmtPct(tdTruoc.ton_dong / tdTruoc.tong_kd)}` : 'HH + chờ hủy + lỗi + CLC'}
+                  />
+                  <StatCard
+                    label="Hệ số tồn kho TB"
+                    swatch="var(--s1)"
+                    value={fmtHs(k.he_so) || '–'}
+                    unit="tháng"
+                    sub={info ? `${fmtSo(info.so_dong)} dòng snapshot` : null}
+                    warn={k.he_so > NGUONG.he_so}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {tab === 'kiem_tra' ? (
               <DataCheck cycledate={cycledate} khoi={khoi} />
