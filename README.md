@@ -42,6 +42,7 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
 | Dữ liệu | Nguồn |
 |---|---|
 | Tồn kho theo lô | `app_order.stock` (snapshot theo `cycledate`, nạp bởi `order/scripts/refresh_stock.py`) |
+| Hàng ký gửi (kho `Sale.MB` / `Sale.MN`) | `app_order.logistics_input`, cột `hang_ktv_bv`, mốc `snapshot_date` gần nhất không sau ngày snapshot; chỉ nhóm Khớp nhân tạo - UOC và Cột Sống Ulrich. Tính là kho đạt, HSD trên 12T, tồn dưới 06T (migration `20261030000011_ky_gui_sale.sql`) |
 | Đơn giá, BU, nhóm SP, PL hàng hóa | `app_inventory.dm_hang_ton_kho` — nạp từ sheet `DuLieu_goc`, **có phiên bản** |
 | Thứ tự nhóm, GV bán TB, số liệu các kỳ đã chốt | `dm_nhom_bao_cao`, `gv_ban_tb`, `ton_kho_ky` |
 
