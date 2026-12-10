@@ -28,6 +28,8 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   "Mã hàng" (tích ô tiêu đề = chọn tất cả mã đang lọc) và nút "Giải trình". Giải trình lưu theo
   tháng + nhóm + mã Bravo (các lô cùng mã dùng chung). Ghi qua `luu_giai_trinh` trong `inventory-api`; người
   cập nhật do server điền từ token. Muốn giới hạn người ghi: thêm `luu_giai_trinh` vào `RPC_ROLE`.
+  Dưới ô giải trình có "Tháng dự kiến" (chọn tháng, không bắt buộc; cột `thang_du_kien` lưu ngày đầu tháng,
+  migration `20261030000010_thang_du_kien.sql`).
 - Tab **Tiến độ giải trình** (RPC `tong_hop_giai_trinh`, migration `20261030000008_tong_hop_giai_trinh.sql`):
   thẻ tiến độ theo loại hàng (cận date, hết date / hỏng, chậm luân chuyển; bấm thẻ để lọc), bảng đã/tổng mã theo
   BU / nhóm SP × loại (bấm ô mở drawer để giải trình) và danh sách mã chưa / đã giải trình, tải CSV được.

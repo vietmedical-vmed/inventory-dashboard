@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NHOM_GIAI_TRINH, layTongHopGiaiTrinh } from '../lib/report'
+import { NHOM_GIAI_TRINH, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
 import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { Download, FilterSelect, LoadingBlock, Panel, RefreshingBar, Search, TH } from './ui'
@@ -216,6 +216,7 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
         so_lo: r.so_lo,
         gia_tri_trieu: Math.round(r.gia_tri * 100) / 100,
         giai_trinh: r.noi_dung || '',
+        thang_du_kien: fmtThang(r.thang_du_kien),
         nguoi_giai_trinh: r.nguoi_cap_nhat || '',
         luc_giai_trinh: r.cap_nhat_luc || '',
       })),
@@ -379,6 +380,9 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
                       {r.noi_dung ? (
                         <>
                           <div className="whitespace-pre-wrap text-slate-700">{r.noi_dung}</div>
+                          {r.thang_du_kien && (
+                            <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(r.thang_du_kien)}</div>
+                          )}
                           <div className="text-[10px] text-slate-400">
                             {r.nguoi_cap_nhat} · {fmtLuc(r.cap_nhat_luc)}
                           </div>

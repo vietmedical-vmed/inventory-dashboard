@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LOAI_GIAI_TRINH, layChiTiet, layGiaiTrinh, luuGiaiTrinh } from '../lib/report'
+import { LOAI_GIAI_TRINH, fmtThang, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangInput } from '../lib/report'
 import { fmtSo, fmtTr, fmtVnd } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 
@@ -26,8 +26,9 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
 }
 
 /** Hộp nhập giải trình cho các mã đã chọn. */
-function GiaiTrinhModal({ ma, giaTriCu, nhom, onClose, onLuu }) {
+function GiaiTrinhModal({ ma, giaTriCu, thangCu, nhom, onClose, onLuu }) {
   const [text, setText] = useState(giaTriCu)
+  const [thang, setThang] = useState(thangCu)
   const [dangLuu, setDangLuu] = useState(false)
   const [loi, setLoi] = useState(null)
 
@@ -46,7 +47,7 @@ function GiaiTrinhModal({ ma, giaTriCu, nhom, onClose, onLuu }) {
     setDangLuu(true)
     setLoi(null)
     try {
-      await onLuu(text)
+      await onLuu(text, thang)
     } catch (e) {
       setLoi(e.message)
       setDangLuu(false)
@@ -77,6 +78,23 @@ function GiaiTrinhModal({ ma, giaTriCu, nhom, onClose, onLuu }) {
           placeholder="Nhập nội dung giải trình (nguyên nhân, kế hoạch xử lý, thời hạn…)"
           className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-blue-500 focus:outline-none"
         />
+        <label className="mt-2 flex items-center gap-2 text-[13px] text-slate-700">
+          <span className="font-semibold">Tháng dự kiến</span>
+          <input
+            type="month"
+            value={thang}
+            onChange={(e) => setThang(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !dangLuu) luu()
+            }}
+            className="rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none"
+          />
+          {thang && (
+            <button type="button" onClick={() => setThang('')} className="text-[11px] text-slate-400 hover:text-slate-600">
+              Xoá tháng
+            </button>
+          )}
+        </label>
         <div className="mt-1 text-[11px] text-slate-400">
           {ma.length > 1 ? 'Cùng một nội dung cho tất cả mã đã chọn. ' : ''}Để trống rồi lưu = xoá giải trình. Ctrl+Enter để lưu.
         </div>
@@ -186,9 +204,13 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     const set = new Set(maChon.map((m) => gt.get(m)?.noi_dung || ''))
     return set.size === 1 ? [...set][0] : ''
   })()
+  const thangChung = (() => {
+    const set = new Set(maChon.map((m) => thangInput(gt.get(m)?.thang_du_kien)))
+    return set.size === 1 ? [...set][0] : ''
+  })()
 
-  const luu = async (text) => {
-    await luuGiaiTrinh(cycledate, drill.cot, maChon, text)
+  const luu = async (text, thang) => {
+    await luuGiaiTrinh(cycledate, drill.cot, maChon, text, thang)
     setGt(await layGiaiTrinh(cycledate, drill.cot))
     setChon(new Set())
     setMoGt(false)
@@ -198,7 +220,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     const out = coGt
       ? loc.map((r) => {
           const g = gt.get(r.ma_bravo)
-          return { ...r, giai_trinh: g?.noi_dung || '', nguoi_giai_trinh: g?.nguoi_cap_nhat || '', luc_giai_trinh: g?.cap_nhat_luc || '' }
+          return { ...r, giai_trinh: g?.noi_dung || '', thang_du_kien: fmtThang(g?.thang_du_kien), nguoi_giai_trinh: g?.nguoi_cap_nhat || '', luc_giai_trinh: g?.cap_nhat_luc || '' }
         })
       : loc
     taiCsv(out, `chi_tiet_${cycledate}.csv`)
@@ -307,6 +329,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                           {g ? (
                             <>
                               <div className="whitespace-pre-wrap text-slate-700">{g.noi_dung}</div>
+                              {g.thang_du_kien && (
+                                <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(g.thang_du_kien)}</div>
+                              )}
                               <div className="text-[10px] text-slate-400">
                                 {g.nguoi_cap_nhat} · {fmtLuc(g.cap_nhat_luc)}
                               </div>
@@ -328,6 +353,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
         <GiaiTrinhModal
           ma={maChon}
           giaTriCu={noiDungChung}
+          thangCu={thangChung}
           nhom={drill.label}
           onClose={() => setMoGt(false)}
           onLuu={luu}

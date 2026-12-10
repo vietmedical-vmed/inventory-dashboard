@@ -152,9 +152,20 @@ export const layTongHopGiaiTrinh = async (cycledate, khoi) =>
     so_lo: Number(r.so_lo) || 0,
   }))
 
-/** Ghi cùng nội dung cho nhiều mã; nội dung rỗng = xoá. */
-export const luuGiaiTrinh = (cycledate, loai, maBravo, noiDung) =>
-  rpc('luu_giai_trinh', { p_cycledate: cycledate, p_loai: loai, p_ma_bravo: maBravo, p_noi_dung: noiDung })
+/** Ghi cùng nội dung + tháng dự kiến ('YYYY-MM' hoặc rỗng) cho nhiều mã; nội dung rỗng = xoá. */
+export const luuGiaiTrinh = (cycledate, loai, maBravo, noiDung, thangDuKien = '') =>
+  rpc('luu_giai_trinh', {
+    p_cycledate: cycledate,
+    p_loai: loai,
+    p_ma_bravo: maBravo,
+    p_noi_dung: noiDung,
+    p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
+  })
+
+/** 'YYYY-MM-DD' -> 'YYYY-MM' (giá trị của input type=month). */
+export const thangInput = (d) => (d ? String(d).slice(0, 7) : '')
+/** 'YYYY-MM-DD' -> 'MM/YYYY' để hiển thị. */
+export const fmtThang = (d) => (d ? `${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : '')
 
 /**
  * Tải toàn bộ số liệu cho 1 báo cáo:
