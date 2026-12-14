@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LOAI_GIAI_TRINH, fmtThang, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangInput } from '../lib/report'
-import { fmtSo, fmtTr, fmtVnd } from '../lib/format'
+import { fmtSo, fmtTr, fmtTr1 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 
 const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
-const COT = ['Mã hàng', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
+const COT = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
 
 const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
@@ -343,7 +343,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                           <CheckBox checked={daChon} onChange={() => doiChon(r.ma_bravo)} label={`Chọn mã ${r.ma_bravo}`} />
                         </td>
                       )}
-                      <td className="px-2 py-1 font-mono">{r.ma_bravo}</td>
+                      <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_bravo}</td>
+                      <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_ncc}</td>
                       <td className="min-w-[220px] px-2 py-1">{r.ten_mat_hang}</td>
                       <td className="whitespace-nowrap px-2 py-1">{tenNhom(r.bu, r.nhom_sp)}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.warehousecode}</td>
@@ -351,8 +352,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                       <td className="max-w-[160px] break-all px-2 py-1">{r.serialcode}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.expirydate}</td>
                       <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
-                      <td className="num px-2 py-1 text-right">{fmtVnd(r.don_gia)}</td>
-                      <td className="num px-2 py-1 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
+                      <td className="num px-2 py-1 text-right">{r.don_gia == null ? '' : fmtTr1(Number(r.don_gia) / 1e6)}</td>
+                      <td className="num px-2 py-1 text-right font-semibold">{fmtTr1(r.gia_tri)}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>
                       <td className="whitespace-nowrap px-2 py-1">{TRANG_THAI[r.nhom_trang_thai] || r.nhom_trang_thai}</td>
