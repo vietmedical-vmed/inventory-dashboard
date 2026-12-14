@@ -3,6 +3,8 @@
 // Kết quả gửi cho RPC app_inventory.nap_excel; chuẩn hoá tên nhóm SP và row_hash do server làm.
 
 const SHEET_RAW = 'DuLieu_goc'
+// Sheet danh sách mã kho (Sheet2 của file tài chính): cột A "Mã kho", cột B "có lấy dữ liệu?"
+const laSheetKho = (ws) => norm(ws.getCell('A1').value) === 'Mã kho' && /lấy dữ liệu/i.test(norm(ws.getCell('B1').value))
 
 // Cột trong sheet báo cáo (hàng 6 trở đi) -> chỉ tiêu
 const COT_BAO_CAO = {
@@ -179,9 +181,21 @@ function docBaoCao(ws, ky) {
   return { thu_tu: thuTu, gv, tkk }
 }
 
+/** Mã kho có cột "có lấy dữ liệu?" khác "ok" (vd. "không lấy dữ liệu tồn kho"). */
+function docKhoLoaiTru(ws) {
+  const out = new Set()
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const kho = norm(ws.getCell(`A${r}`).value)
+    const lay = norm(ws.getCell(`B${r}`).value).toLowerCase()
+    if (kho && lay && lay !== 'ok') out.add(kho)
+  }
+  return [...out].sort()
+}
+
 /**
  * Đọc workbook ExcelJS đã load. ky = ngày báo cáo YYYY-MM-DD (null thì lấy từ tên file).
- * Trả { ky, khoi, nguon, sheet_bao_cao, master, thu_tu, gv, tkk }.
+ * Trả { ky, khoi, nguon, sheet_bao_cao, master, thu_tu, gv, tkk, kho_loai_tru }.
+ * kho_loai_tru: chỉ có khi file có sheet mã kho; không có thì DB giữ danh sách cũ.
  */
 export function docWorkbook(wb, tenFile, ky = null) {
   ky = ky || kyTuTenFile(tenFile)
@@ -190,9 +204,13 @@ export function docWorkbook(wb, tenFile, ky = null) {
   if (!raw) throw new Error(`File không có sheet ${SHEET_RAW}`)
   const { master, khoi } = docMaster(raw)
   if (khoi.length !== 1) throw new Error(`File cần đúng 1 khối, đang có: ${khoi.join(', ') || 'không có'}`)
-  const ws = wb.worksheets.find((s) => s.name !== SHEET_RAW)
+  const wsKho = wb.worksheets.find(laSheetKho)
+  const ws = wb.worksheets.find((s) => s.name !== SHEET_RAW && s !== wsKho)
   const bc = ws ? docBaoCao(ws, ky) : { thu_tu: [], gv: [], tkk: [] }
-  return { ky, khoi: khoi[0], nguon: tenFile, sheet_bao_cao: ws?.name || null, master, ...bc }
+  return {
+    ky, khoi: khoi[0], nguon: tenFile, sheet_bao_cao: ws?.name || null, master, ...bc,
+    ...(wsKho && { sheet_kho: wsKho.name, kho_loai_tru: docKhoLoaiTru(wsKho) }),
+  }
 }
 
 /** Đọc File (input type=file) trên trình duyệt. */

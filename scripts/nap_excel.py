@@ -9,6 +9,8 @@ Nạp gì:
   2. dm_nhom_bao_cao  — thứ tự dòng nhóm SP theo sheet báo cáo.
   3. gv_ban_tb        — cột "GV bán trung bình tháng gần nhất" (kỳ = ngày báo cáo).
   4. ton_kho_ky       — số liệu kỳ báo cáo + các kỳ trước có trong file (xu hướng).
+  5. kho_loai_tru     — mã kho "không lấy dữ liệu tồn kho" theo sheet Mã kho / có lấy dữ liệu?
+                        (Sheet2). Thay cả danh sách; file không có sheet này thì giữ nguyên.
 
 Cách chạy (cần Supabase CLI đã `supabase link`):
   python scripts/nap_excel.py --file "BaoCao_TonKho_NgoaiKhoa_30_09_2026.xlsx"
@@ -115,10 +117,27 @@ def doc_master(wb, ten_nhom_chuan):
     return list(out.values())
 
 
+def la_sheet_kho(ws):
+    return norm(ws["A1"].value) == "Mã kho" and "lấy dữ liệu" in norm(ws["B1"].value).lower()
+
+
+def doc_kho_loai_tru(wb_v):
+    """Mã kho có cột "có lấy dữ liệu?" khác "ok". File không có sheet mã kho thì trả về None."""
+    for ws in wb_v.worksheets:
+        if la_sheet_kho(ws):
+            out = set()
+            for r in ws.iter_rows(min_row=2, max_col=2, values_only=True):
+                kho, lay = norm(r[0]), norm(r[1]).lower()
+                if kho and lay and lay != "ok":
+                    out.add(kho)
+            return sorted(out)
+    return None
+
+
 def doc_bao_cao(wb_f, wb_v, khoi_du_lieu, ky):
     """Đọc sheet báo cáo (sheet thứ 2): thứ tự nhóm, GV bán TB, số liệu kỳ này + kỳ trước.
     File chỉ có DuLieu_goc thì trả về None."""
-    khac = [s for s in wb_v.sheetnames if s != SHEET_RAW]
+    khac = [s for s in wb_v.sheetnames if s != SHEET_RAW and not la_sheet_kho(wb_v[s])]
     if not khac:
         return None
     ten_sheet = khac[0]
@@ -216,7 +235,7 @@ def ten_nhom_tu_db(khoi):
     return out
 
 
-def build_sql(master, thu_tu, gv, tkk, khoi, ky, nguon):
+def build_sql(master, thu_tu, gv, tkk, khoi, ky, nguon, kho_loai_tru=None):
     files = []
     hieu_luc = f"{ky.isoformat()} 00:00:00+07"
     cols = ("ma_bravo", "ten_mat_hang", "khoi", "bu", "nhom_sp", "hang", "pl_hang_hoa", "don_gia", "row_hash")
@@ -257,6 +276,12 @@ on conflict (ma_bravo, updated_at) do update
                                 for k, b, n, ct, v in tkk)
                    + "\non conflict (ky, khoi, bu, nhom_sp, chi_tieu) do update"
                      " set gia_tri = excluded.gia_tri, nguon = excluded.nguon, updated_at = now();")
+    if kho_loai_tru is not None:
+        ds = "array[" + ",".join(q(k) for k in kho_loai_tru) + "]::text[]"
+        sql.append(f"delete from app_inventory.kho_loai_tru where warehousecode <> all ({ds});\n"
+                   f"insert into app_inventory.kho_loai_tru (warehousecode, nguon)\n"
+                   f"select x, {q(nguon)} from unnest({ds}) as x\n"
+                   "on conflict (warehousecode) do nothing;")
     if sql:
         files.append("\n\n".join(sql))
     return files
@@ -293,9 +318,11 @@ def main():
         ten_nhom_chuan = ten_nhom_tu_db(khoi)
         print(f"  không có sheet báo cáo: chỉ nạp master ({len(ten_nhom_chuan)} tên nhóm SP chuẩn từ DB)")
     master = doc_master(wb_v, ten_nhom_chuan)
-    print(f"  master: {len(master)} mã | nhóm báo cáo: {len(thu_tu)} | GV bán TB: {len(gv)} | ton_kho_ky: {len(tkk)} dòng")
+    kho_loai_tru = doc_kho_loai_tru(wb_v)
+    print(f"  master: {len(master)} mã | nhóm báo cáo: {len(thu_tu)} | GV bán TB: {len(gv)} | ton_kho_ky: {len(tkk)} dòng"
+          f" | kho loại trừ: {'giữ nguyên' if kho_loai_tru is None else len(kho_loai_tru)}")
 
-    files = build_sql(master, thu_tu, gv, tkk, khoi, ky, nguon)
+    files = build_sql(master, thu_tu, gv, tkk, khoi, ky, nguon, kho_loai_tru)
     out_dir = Path(args.sql_only or os.path.join(os.path.dirname(__file__), "..", "out"))
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []

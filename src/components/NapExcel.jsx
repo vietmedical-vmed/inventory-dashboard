@@ -125,6 +125,7 @@ export default function NapExcel({ khoiDangXem, onClose, onDaNap }) {
                 {ketQua.so_nhom ? ` · ${fmtSo(ketQua.so_nhom)} nhóm` : ''}
                 {ketQua.so_gv ? ` · GV bán TB ${fmtSo(ketQua.so_gv)} nhóm` : ''}
                 {ketQua.so_tkk ? ` · ${fmtSo(ketQua.so_tkk)} dòng số liệu kỳ` : ''}
+                {ketQua.so_kho_loai_tru != null ? ` · ${fmtSo(ketQua.so_kho_loai_tru)} kho loại trừ` : ''}
               </div>
               <div className="mt-1 text-[12px] text-emerald-700">Báo cáo và màn kiểm tra đã được tải lại.</div>
             </div>
@@ -215,6 +216,27 @@ export default function NapExcel({ khoiDangXem, onClose, onDaNap }) {
                               </Dong>
                             </>
                           )}
+                          <Dong
+                            ten="Kho loại trừ"
+                            phu={
+                              xem.so_kho_loai_tru != null
+                                ? [
+                                    xem.kho_loai_tru_moi?.length && `thêm: ${xem.kho_loai_tru_moi.join(', ')}`,
+                                    xem.kho_loai_tru_bo?.length && `bỏ: ${xem.kho_loai_tru_bo.join(', ')}`,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ') || null
+                                : null
+                            }
+                          >
+                            {xem.so_kho_loai_tru != null ? (
+                              <>
+                                {fmtSo(xem.so_kho_loai_tru)} mã kho "không lấy dữ liệu tồn kho" (sheet {duLieu.sheet_kho})
+                              </>
+                            ) : (
+                              <span className="text-slate-500">file không có sheet mã kho: giữ danh sách cũ</span>
+                            )}
+                          </Dong>
                         </>
                       )}
                     </>
