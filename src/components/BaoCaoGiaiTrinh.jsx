@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NHOM_GIAI_TRINH, fmtNgay, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
+import { NHOM_GIAI_TRINH, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
 import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
@@ -247,12 +247,11 @@ const CACH_XEM = [
   { value: 'bu', label: 'BU → Loại hàng' },
 ]
 
-export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDrill }) {
+export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, phienBan, onDrill }) {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
   const [loai, setLoai] = useState('all')
-  const [bu, setBu] = useState('all')
   const [cach, setCach] = useState('loai')
   const [mo, setMo] = useState(() => new Set())
   const [toanManHinh, setToanManHinh] = useState(false)
@@ -284,11 +283,11 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDr
 
   // Tháng của snapshot: dự kiến xử lý trước tháng này mà hàng còn tồn = quá hạn
   const thangNay = thangCua(cycledate)
-  const dsBu = useMemo(
-    () => [...new Set((rows || []).map((r) => r.bu))].sort((a, b) => ten.thuTu(a) - ten.thuTu(b) || a.localeCompare(b, 'vi')),
-    [rows, ten],
+  // Lọc BU / nhóm SP theo bộ lọc chung trên header
+  const theoBu = useMemo(
+    () => (rows || []).filter((r) => (bu === 'all' || r.bu === bu) && (nhom === 'all' || r.nhom_sp === nhom)),
+    [rows, bu, nhom],
   )
-  const theoBu = useMemo(() => (rows || []).filter((r) => bu === 'all' || r.bu === bu), [rows, bu])
   const loaiHien = useMemo(() => (loai === 'all' ? DS_LOAI : DS_LOAI.filter((l) => l.key === loai)), [loai])
   const loc = useMemo(() => theoBu.filter((r) => loai === 'all' || r.loai === loai), [theoBu, loai])
 
@@ -394,15 +393,12 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDr
       const el = e.target
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
       if (document.querySelector('[data-drawer]')) return
-      const ds = ['all', ...dsBu]
-      const i = ds.indexOf(bu)
-      const j = (i + (e.key === 'ArrowRight' ? 1 : -1) + ds.length) % ds.length
-      setBu(ds[j])
+      onChuyenBu(e.key === 'ArrowRight' ? 1 : -1)
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [bu, dsBu])
+  }, [onChuyenBu])
 
   // Toàn màn hình cả trang (không chỉ khung này) để drawer chi tiết lô vẫn hiện được
   useEffect(() => {
@@ -423,7 +419,7 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDr
         tenLoai: (x) => LOAI.get(x)?.label || x,
         cycledate,
         khoiTen: khoi,
-        buTen: bu === 'all' ? '' : ten.bu(bu),
+        buTen: tenLoc,
         thangNay,
       })
     } finally {
@@ -445,19 +441,10 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDr
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto">
           <div className="text-[15px] font-bold text-slate-900">
-            Báo cáo giải trình tồn kho {bu !== 'all' ? `· ${ten.bu(bu)}` : ''}
-          </div>
-          <div className="text-[11px] text-slate-500">
-            Số liệu {fmtNgay(cycledate)} · đơn vị triệu VNĐ · giải trình gom theo nội dung · ←/→ chuyển BU
+            Báo cáo giải trình tồn kho {tenLoc ? `· ${tenLoc}` : ''}
           </div>
         </div>
         <FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />
-        <FilterSelect
-          label="BU"
-          value={bu}
-          options={[{ value: 'all', label: 'Tất cả' }, ...dsBu.map((b) => ({ value: b, label: ten.bu(b) }))]}
-          onChange={setBu}
-        />
         <button
           type="button"
           onClick={() => setMo(new Set())}

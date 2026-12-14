@@ -143,12 +143,6 @@ export default function TienDoBuNhom({ rows, loaiHien, ten, onDrill }) {
     return { ds, tongCong: tongLoai(rows) }
   }, [rows, loaiHien, ten, sapXep, anXong])
 
-  const soBu = useMemo(() => {
-    const con = new Set(rows.filter((r) => !r.noi_dung).map((r) => r.bu))
-    const tatCa = new Set(rows.map((r) => r.bu))
-    return { xong: tatCa.size - con.size, tong: tatCa.size }
-  }, [rows])
-
   const batTat = (b) =>
     setDong((cur) => {
       const n = new Set(cur)
@@ -159,7 +153,6 @@ export default function TienDoBuNhom({ rows, loaiHien, ten, onDrill }) {
   return (
     <Panel
       title="Tiến độ theo BU / nhóm SP"
-      subtitle={`Số mã × kho đã giải trình / cần giải trình · ${fmtSo(soBu.xong)}/${fmtSo(soBu.tong)} BU đã xong`}
       right={
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect label="Sắp xếp" value={sapXep} options={SAP_XEP} onChange={setSapXep} />

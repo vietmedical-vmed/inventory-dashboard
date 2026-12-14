@@ -37,6 +37,27 @@ const TABS = [
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
 
+/**
+ * Bảng 1 kỳ chỉ còn các BU / nhóm SP đang lọc. chon: [[bu, nhom_sp]];
+ * theoNhom = lọc đến nhóm SP (mức BU / khối cộng từ nhóm), ngược lại cộng từ mức BU.
+ */
+function locBang(b, chon, theoNhom) {
+  const cong = (list) => list.reduce((s, v) => (v == null ? s : (s || 0) + v), null)
+  const bus = [...new Set(chon.map(([x]) => x))]
+  const cap = new Set(chon.map(([x, y]) => `${x}|${y}`))
+  return {
+    size: b.size,
+    get(bu, nhom, ct) {
+      if (bu && nhom) return cap.has(`${bu}|${nhom}`) ? b.get(bu, nhom, ct) : null
+      if (bu) {
+        if (!bus.includes(bu)) return null
+        return theoNhom ? cong(chon.filter(([x]) => x === bu).map(([x, y]) => b.get(x, y, ct))) : b.get(bu, '', ct)
+      }
+      return theoNhom ? cong(chon.map(([x, y]) => b.get(x, y, ct))) : cong(bus.map((x) => b.get(x, '', ct)))
+    },
+  }
+}
+
 // Thành phần tổng tồn: đang SD + hết date + chờ hủy + lỗi KT
 const PHAN = [
   { key: 'dang_sd', label: 'Đang sử dụng', color: 'var(--s1)' },
@@ -122,6 +143,9 @@ function Dashboard({ user, onDangXuat }) {
   const [drill, setDrill] = useState(null)
   const [exporting, setExporting] = useState(false)
   const [nonce, setNonce] = useState(0)
+  // Bộ lọc chung cho mọi tab: BU, nhóm SP (nhóm SP thuộc BU đang chọn)
+  const [locBu, setLocBu] = useState('all')
+  const [locNhom, setLocNhom] = useState('all')
   const [tab, setTab] = useState(() => {
     const t = nho('inv.tab')
     return tabs.some((x) => x.key === t) ? t : tabs[0].key
@@ -152,15 +176,67 @@ function Dashboard({ user, onDangXuat }) {
       .finally(() => setLoading(false))
   }, [cycledate, khoi, snapshots])
 
+  // Danh sách BU / nhóm SP cho bộ lọc, theo thứ tự báo cáo
+  const dsBu = useMemo(
+    () =>
+      data
+        ? dungMoHinh(data.rows, data.periods, data.ten).bus.map((g) => ({
+            bu: g.bu,
+            ten: g.ten,
+            nhom: g.nhom.map((r) => ({ nhom: r.nhom_sp, ten: r.ten })),
+          }))
+        : [],
+    [data],
+  )
+  // BU / nhóm SP đang lọc không còn trong tháng mới thì bỏ lọc
+  useEffect(() => {
+    if (!data) return
+    const g = dsBu.find((x) => x.bu === locBu)
+    if (locBu !== 'all' && !g) {
+      setLocBu('all')
+      setLocNhom('all')
+    } else if (locNhom !== 'all' && !g?.nhom.some((x) => x.nhom === locNhom)) setLocNhom('all')
+  }, [data, dsBu, locBu, locNhom])
+
   const view = useMemo(() => {
     if (!data) return null
-    const model = { ...dungMoHinh(data.rows, data.periods, data.ten), khoiTen: tenKhoi(khoi) }
-    const canhBao = canhBaoTonDong(model.khoi, data.periods)
-    const nhanKy = nhanCacKy(data.periods, cycledate)
-    return { model, canhBao, nhanKy }
-  }, [data, khoi, cycledate])
+    const coLoc = locBu !== 'all'
+    const rows = coLoc ? data.rows.filter((r) => r.bu === locBu && (locNhom === 'all' || r.nhom_sp === locNhom)) : data.rows
+    const periods = coLoc
+      ? data.periods.map((p) => ({ ...p, bang: locBang(p.bang, rows.map((r) => [r.bu, r.nhom_sp]), locNhom !== 'all') }))
+      : data.periods
+    const tenLoc = coLoc ? [data.ten.bu(locBu), locNhom !== 'all' && data.ten.nhom(locBu, locNhom)].filter(Boolean).join(' · ') : ''
+    const model = { ...dungMoHinh(rows, periods, data.ten), khoiTen: tenKhoi(khoi) + (tenLoc ? ` · ${tenLoc}` : '') }
+    const canhBao = canhBaoTonDong(model.khoi, periods)
+    const nhanKy = nhanCacKy(periods, cycledate)
+    return { model, canhBao, nhanKy, periods, tenLoc }
+  }, [data, khoi, cycledate, locBu, locNhom])
 
-  const onDrill = useCallback((d) => setDrill(d), [])
+  // Drill mức khối khi đang lọc: thu về BU / nhóm SP đang lọc
+  const onDrill = useCallback(
+    (d) => {
+      const x = { ...d }
+      if (locBu !== 'all' && !x.bu) {
+        x.bu = locBu
+        x.buTen = data?.ten.bu(locBu)
+      }
+      if (locNhom !== 'all' && x.bu === locBu && !x.nhom) {
+        x.nhom = locNhom
+        x.nhomTen = data?.ten.nhom(locBu, locNhom)
+      }
+      setDrill(x)
+    },
+    [locBu, locNhom, data],
+  )
+  // ←/→ ở tab Báo cáo giải trình: chuyển BU như chuyển slide
+  const chuyenBu = useCallback(
+    (buoc) => {
+      const ds = ['all', ...dsBu.map((g) => g.bu)]
+      setLocBu(ds[(ds.indexOf(locBu) + buoc + ds.length) % ds.length])
+      setLocNhom('all')
+    },
+    [dsBu, locBu],
+  )
   // Đóng drawer chi tiết: tải lại tổng hợp giải trình (có thể vừa ghi giải trình trong drawer)
   const [gtVer, setGtVer] = useState(0)
   const closeDrill = useCallback(() => {
@@ -219,7 +295,7 @@ function Dashboard({ user, onDangXuat }) {
                 onClick={async () => {
                   setExporting(true)
                   try {
-                    await xuatExcel({ ...view, periods: data.periods, cycledate, khoi })
+                    await xuatExcel({ ...view, cycledate, khoi })
                   } finally {
                     setExporting(false)
                   }
@@ -250,6 +326,47 @@ function Dashboard({ user, onDangXuat }) {
             options={thangs.map((x) => ({ value: x.cycledate, label: x.thang, hint: `số liệu ${fmtNgay(x.cycledate)}` }))}
             onChange={setCycledate}
           />
+          {tab !== 'kiem_tra' && (
+            <>
+              <FilterSelect
+                label="BU"
+                value={locBu}
+                options={[{ value: 'all', label: 'Tất cả' }, ...dsBu.map((g) => ({ value: g.bu, label: g.ten }))]}
+                onChange={(v) => {
+                  setLocBu(v)
+                  setLocNhom('all')
+                }}
+              />
+              <FilterSelect
+                label="Nhóm SP"
+                value={locNhom === 'all' ? 'all' : `${locBu}|${locNhom}`}
+                options={[
+                  { value: 'all', label: 'Tất cả' },
+                  ...dsBu
+                    .filter((g) => locBu === 'all' || g.bu === locBu)
+                    .flatMap((g) => g.nhom.map((n) => ({ value: `${g.bu}|${n.nhom}`, label: n.ten, hint: locBu === 'all' ? g.ten : undefined }))),
+                ]}
+                onChange={(v) => {
+                  if (v === 'all') return setLocNhom('all')
+                  const i = v.indexOf('|')
+                  setLocBu(v.slice(0, i))
+                  setLocNhom(v.slice(i + 1))
+                }}
+              />
+              {locBu !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocBu('all')
+                    setLocNhom('all')
+                  }}
+                  className="text-[12px] font-medium text-blue-600 hover:underline"
+                >
+                  Bỏ lọc
+                </button>
+              )}
+            </>
+          )}
         </div>
 
         <Tabs
@@ -278,7 +395,7 @@ function Dashboard({ user, onDangXuat }) {
           <>
             {tab !== 'kiem_tra' && (
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)]">
-                <TongCard k={k} periods={data.periods} />
+                <TongCard k={k} periods={view.periods} />
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   <StatCard
                     label="Hàng xấu (hết date + hủy + lỗi)"
@@ -317,7 +434,17 @@ function Dashboard({ user, onDangXuat }) {
             {tab === 'kiem_tra' ? (
               <DataCheck cycledate={cycledate} khoi={khoi} onDaNap={() => setNonce((n) => n + 1)} />
             ) : tab === 'bao_cao_gt' ? (
-              <BaoCaoGiaiTrinh cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
+              <BaoCaoGiaiTrinh
+                cycledate={cycledate}
+                khoi={khoi}
+                model={view.model}
+                bu={locBu}
+                nhom={locNhom}
+                tenLoc={view.tenLoc}
+                onChuyenBu={chuyenBu}
+                phienBan={gtVer + nonce}
+                onDrill={onDrill}
+              />
             ) : tab === 'excel' ? (
               <div className="space-y-4">
                 {view.model.bus.map((g) => (
@@ -349,14 +476,14 @@ function Dashboard({ user, onDangXuat }) {
                   </div>
                 }
               >
-                <CompactTable model={view.model} periods={data.periods} tab={tab} onDrill={onDrill} />
+                <CompactTable model={view.model} periods={view.periods} tab={tab} onDrill={onDrill} />
               </Panel>
             )}
 
             {tab === 'so_sanh' && (
               <div className="grid gap-4 xl:grid-cols-2">
-                <CanhBaoTonDong khoiTen={tenKhoi(khoi)} cot={view.canhBao} nhanKy={view.nhanKy} />
-                <XuHuongBu khoiTen={tenKhoi(khoi)} model={view.model} periods={data.periods} nhanKy={view.nhanKy} />
+                <CanhBaoTonDong khoiTen={view.model.khoiTen} cot={view.canhBao} nhanKy={view.nhanKy} />
+                <XuHuongBu khoiTen={view.model.khoiTen} model={view.model} periods={view.periods} nhanKy={view.nhanKy} />
               </div>
             )}
           </>
