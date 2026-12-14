@@ -214,7 +214,7 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, ten, tenLoai, cycl
 
   // ---------- Chi tiết ----------
   const ct = wb.addWorksheet('Chi_tiet', { views: [{ state: 'frozen', ySplit: 4 }] })
-  const cot2 = ['Loại', 'BU', 'Nhóm SP', 'Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Kho', 'SL', 'Số lô', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Quá hạn', 'Người giải trình', 'Lúc giải trình']
+  const cot2 = ['Loại', 'BU', 'Nhóm SP', 'Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Kho', 'SL', 'Số lô', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Quá hạn', 'Warning', 'Người giải trình', 'Lúc giải trình']
   tieuDe(ct, cot2.length, 'Mỗi dòng 1 mã × kho trong 1 loại. Đơn vị: Triệu VNĐ.')
   ct.getRow(4).values = cot2
   dauBang(ct.getRow(4))
@@ -227,16 +227,18 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, ten, tenLoai, cycl
     const row = ct.getRow(r++)
     row.values = [
       tenLoai(x.loai), ten.bu(x.bu), ten.nhom(x.bu, x.nhom_sp), x.ma_bravo, x.ma_ncc || '', x.ten_mat_hang, x.kho, x.so_luong, x.so_lo,
-      x.gia_tri, x.noi_dung || 'Chưa giải trình', thang(x.thang_du_kien), t && t < thangNay ? 'Quá hạn' : '', x.nguoi_cap_nhat || '',
+      x.gia_tri, x.noi_dung || 'Chưa giải trình', thang(x.thang_du_kien), t && t < thangNay ? 'Quá hạn' : '', x.canh_bao ? 'Warning' : '', x.nguoi_cap_nhat || '',
       x.cap_nhat_luc ? new Date(x.cap_nhat_luc) : null,
     ]
     row.getCell(8).numFmt = '#,##0'
     row.getCell(10).numFmt = '#,##0.00'
-    row.getCell(15).numFmt = 'dd/mm/yyyy hh:mm'
+    row.getCell(16).numFmt = 'dd/mm/yyyy hh:mm'
     if (!x.noi_dung) row.getCell(11).font = { color: { argb: 'FFE41E3F' } }
+    // mã warning: chữ cam cả dòng
+    if (x.canh_bao) row.eachCell((cell) => (cell.font = { ...(cell.font || {}), color: { argb: 'FFEA580C' } }))
   }
   ct.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: cot2.length } }
-  for (const [c, w] of [[1, 16], [2, 18], [3, 22], [4, 14], [5, 14], [6, 40], [7, 12], [8, 10], [9, 8], [10, 12], [11, 60], [12, 12], [13, 10], [14, 20], [15, 16]])
+  for (const [c, w] of [[1, 16], [2, 18], [3, 22], [4, 14], [5, 14], [6, 40], [7, 12], [8, 10], [9, 8], [10, 12], [11, 60], [12, 12], [13, 10], [14, 10], [15, 20], [16, 16]])
     ct.getColumn(c).width = w
 
   const buf = await wb.xlsx.writeBuffer()

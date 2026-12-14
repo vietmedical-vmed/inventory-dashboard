@@ -213,10 +213,13 @@ function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
                   <tr
                     key={`${r.ma_bravo}|${r.kho}|${r.nhom_sp}`}
                     onClick={() => onDrill(r)}
-                    title="Bấm để xem lô và sửa giải trình"
-                    className="cursor-pointer border-t border-slate-200/70 hover:bg-white"
+                    title={`${r.canh_bao ? 'Mã warning · ' : ''}Bấm để xem lô và sửa giải trình`}
+                    className={`cursor-pointer border-t border-slate-200/70 hover:bg-white ${r.canh_bao ? 'text-orange-600' : ''}`}
                   >
-                    <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_bravo}</td>
+                    <td className="whitespace-nowrap px-2 py-1 font-mono">
+                      {r.canh_bao && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
+                      {r.ma_bravo}
+                    </td>
                     <td className="whitespace-nowrap px-2 py-1 font-mono text-slate-500">{r.ma_ncc}</td>
                     <td className="min-w-[200px] px-2 py-1">{r.ten_mat_hang}</td>
                     <td className="px-2 py-1 text-slate-500">{ten.nhom(r.bu, r.nhom_sp)}</td>
@@ -253,6 +256,7 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
   const [loading, setLoading] = useState(false)
   const [loai, setLoai] = useState('all')
   const [cach, setCach] = useState('loai')
+  const [chiWarning, setChiWarning] = useState(false)
   const [mo, setMo] = useState(() => new Set())
   const [toanManHinh, setToanManHinh] = useState(false)
 
@@ -288,7 +292,11 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
     [rows, bu, nhom],
   )
   const loaiHien = useMemo(() => (loai === 'all' ? DS_LOAI : DS_LOAI.filter((l) => l.key === loai)), [loai])
-  const loc = useMemo(() => theoBu.filter((r) => loai === 'all' || r.loai === loai), [theoBu, loai])
+  const loc = useMemo(
+    () => theoBu.filter((r) => (loai === 'all' || r.loai === loai) && (!chiWarning || r.canh_bao)),
+    [theoBu, loai, chiWarning],
+  )
+  const soWarning = useMemo(() => theoBu.filter((r) => r.canh_bao && (loai === 'all' || r.loai === loai)).length, [theoBu, loai])
 
   // Khối hiển thị: [{ key, title, sub, color, con: [{ key, title, list }] }]
   const khoi2 = useMemo(() => {
@@ -445,6 +453,14 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             Báo cáo giải trình tồn kho {tenLoc ? `· ${tenLoc}` : ''}
           </div>
         </div>
+        <label
+          title="Chỉ hiện mã × kho có tick Warning trong giải trình"
+          className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[13px] ${chiWarning ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
+        >
+          <input type="checkbox" checked={chiWarning} onChange={(e) => setChiWarning(e.target.checked)} className="accent-orange-500" />
+          <AlertTriangle size={13} className="text-orange-500" />
+          Chỉ mã warning ({fmtSo(soWarning)})
+        </label>
         <FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />
         <button
           type="button"
@@ -506,9 +522,10 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
                     key={`${r.loai}|${r.ma_bravo}|${r.kho}`}
                     onClick={() => drill(r)}
                     title={`${r.ten_mat_hang} · ${LOAI.get(r.loai)?.label} · ${ten.bu(r.bu)}${r.noi_dung ? `\n${r.noi_dung}` : ''}`}
-                    className="flex cursor-pointer items-baseline justify-between gap-2 border-t border-slate-100 py-1 text-[12px] hover:bg-blue-50"
+                    className={`flex cursor-pointer items-baseline justify-between gap-2 border-t border-slate-100 py-1 text-[12px] hover:bg-blue-50 ${r.canh_bao ? 'text-orange-600' : ''}`}
                   >
                     <span className="min-w-0 truncate">
+                      {r.canh_bao && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
                       <span className="font-mono">{r.ma_bravo}</span>
                       <span className="text-slate-400"> · {r.kho}</span>
                       <span className="text-slate-500"> · {r.ten_mat_hang}</span>

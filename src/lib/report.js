@@ -164,8 +164,11 @@ export const layTongHopGiaiTrinh = async (cycledate, khoi) =>
     so_luong: Number(r.so_luong) || 0,
   }))
 
-/** Ghi cùng nội dung + tháng dự kiến ('YYYY-MM' hoặc rỗng) cho nhiều cặp mã × kho (mảng khoaGt); nội dung rỗng = xoá. */
-export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '') =>
+/**
+ * Ghi cùng nội dung + tháng dự kiến ('YYYY-MM' hoặc rỗng) + cờ warning cho nhiều cặp mã × kho (mảng khoaGt);
+ * nội dung rỗng = xoá.
+ */
+export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '', canhBao = false) =>
   rpc('luu_giai_trinh', {
     p_cycledate: cycledate,
     p_loai: loai,
@@ -173,6 +176,7 @@ export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '') =
     p_kho: khoa.map((k) => tachKhoaGt(k).kho),
     p_noi_dung: noiDung,
     p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
+    p_canh_bao: !!canhBao,
   })
 
 /** 'YYYY-MM-DD' -> 'YYYY-MM' (giá trị của input type=month). */

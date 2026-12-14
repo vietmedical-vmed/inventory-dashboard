@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LOAI_GIAI_TRINH, NHOM_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangChuaHet, thangInput } from '../lib/report'
 import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
-import { XIcon } from './ui'
+import { AlertTriangle, XIcon } from './ui'
 
 // 3 cột đầu cố định khi cuộn ngang (độ rộng cố định để tính vị trí left)
 const CO_DINH = [
@@ -40,9 +40,11 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
  * hang: [{ khoa, ma_bravo, ma_ncc, kho, so_luong, gia_tri }] (SL, giá trị cộng các lô).
  * Chỉ đóng bằng nút X, Huỷ hoặc Esc: click ra ngoài không đóng để khỏi mất nội dung đang gõ.
  */
-function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, cycledate, chuaHetThang, onClose, onLuu }) {
+function GiaiTrinhModal({ hang, giaTriCu, thangCu, canhBaoCu, coCu, tenLoai, cycledate, chuaHetThang, onClose, onLuu }) {
   const [text, setText] = useState(giaTriCu)
   const [thang, setThang] = useState(thangCu)
+  // Cờ warning: không bắt buộc, dòng lô của mã có cờ hiện chữ cam
+  const [canhBao, setCanhBao] = useState(canhBaoCu)
   const [dangLuu, setDangLuu] = useState(false)
   const [loi, setLoi] = useState(null)
   // Bật sau lần bấm Lưu đầu tiên để tô đỏ ô còn trống
@@ -61,11 +63,11 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, cycledate, chu
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
 
-  const ghi = async (noiDung, thangDk) => {
+  const ghi = async (noiDung, thangDk, cb) => {
     setDangLuu(true)
     setLoi(null)
     try {
-      await onLuu(noiDung, thangDk)
+      await onLuu(noiDung, thangDk, cb)
     } catch (e) {
       setLoi(e.message)
       setDangLuu(false)
@@ -84,11 +86,11 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, cycledate, chu
       !window.confirm(`Tháng ${fmtThang(cycledate)} chưa kết thúc, số liệu tồn kho còn thay đổi.\nVẫn lưu giải trình cho kỳ này?`)
     )
       return
-    ghi(text, thang)
+    ghi(text, thang, canhBao)
   }
 
   const xoa = () => {
-    if (window.confirm(`Xoá giải trình của ${hang.length} mã × kho đã chọn?`)) ghi('', '')
+    if (window.confirm(`Xoá giải trình của ${hang.length} mã × kho đã chọn?`)) ghi('', '', false)
   }
 
   return (
@@ -175,6 +177,17 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, cycledate, chu
             className={`rounded-md border px-2 py-1 text-sm focus:border-blue-500 focus:outline-none ${daThu && thieuThang ? 'border-red-500' : 'border-slate-300'}`}
           />
         </label>
+        <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[13px] text-orange-700">
+          <input
+            type="checkbox"
+            checked={canhBao}
+            onChange={(e) => setCanhBao(e.target.checked)}
+            className="h-3.5 w-3.5 cursor-pointer accent-orange-500"
+          />
+          <AlertTriangle size={14} />
+          <span className="font-semibold">Warning</span>
+          <span className="text-[11px] text-orange-600/80">(không bắt buộc) · đánh dấu mã cần chú ý, dòng lô hiện chữ cam</span>
+        </label>
         <div className="mt-1 text-[11px] text-slate-400">
           {hang.length > 1 ? 'Cùng một nội dung cho tất cả mã × kho đã chọn. ' : ''}Bắt buộc nhập cả 2 trường. Ctrl+Enter để lưu.
         </div>
@@ -223,6 +236,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const [gtErr, setGtErr] = useState(null)
   const [chon, setChon] = useState(() => new Set())
   const [moGt, setMoGt] = useState(false)
+  const [chiWarning, setChiWarning] = useState(false)
 
   useEffect(() => {
     setRows(null)
@@ -259,16 +273,19 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
 
+  const laWarning = (r) => coGt && !!gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.canh_bao
   const loc = useMemo(() => {
     if (!rows) return []
     const s = q.trim().toLowerCase()
-    if (!s) return rows
-    return rows.filter((r) =>
-      [r.ma_bravo, r.ma_ncc, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
-        (v) => v && v.toLowerCase().includes(s),
-      ),
+    return rows.filter(
+      (r) =>
+        (!chiWarning || laWarning(r)) &&
+        (!s ||
+          [r.ma_bravo, r.ma_ncc, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
+            (v) => v && v.toLowerCase().includes(s),
+          )),
     )
-  }, [rows, q, coGt, gt])
+  }, [rows, q, coGt, gt, chiWarning])
   const tong = loc.reduce((s, r) => s + Number(r.gia_tri || 0), 0)
   const tieuDe = [drill.bu ? drill.buTen || drill.bu : `Khối ${khoi}`, drill.nhom && (drill.nhomTen || drill.nhom), drill.label].filter(Boolean).join(' · ')
 
@@ -276,6 +293,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const maLoc = useMemo(() => [...new Set(loc.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))], [loc])
   const maTatCa = useMemo(() => (rows ? [...new Set(rows.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))] : []), [rows])
   const soDaGt = maTatCa.filter((m) => gt.has(m)).length
+  const soWarning = maTatCa.filter((m) => gt.get(m)?.canh_bao).length
   const soChonLoc = maLoc.filter((m) => chon.has(m)).length
   const chonHet = maLoc.length > 0 && soChonLoc === maLoc.length
 
@@ -316,13 +334,15 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     const set = new Set(maChon.map((m) => gt.get(m)?.noi_dung || ''))
     return set.size === 1 ? [...set][0] : ''
   })()
+  // Cờ warning điền sẵn khi mọi mã × kho đã chọn đều có cờ
+  const canhBaoChung = maChon.length > 0 && maChon.every((m) => gt.get(m)?.canh_bao)
   const thangChung = (() => {
     const set = new Set(maChon.map((m) => thangInput(gt.get(m)?.thang_du_kien)))
     return set.size === 1 ? [...set][0] : ''
   })()
 
-  const luu = async (text, thang) => {
-    await luuGiaiTrinh(cycledate, drill.cot, maChon, text, thang)
+  const luu = async (text, thang, canhBao) => {
+    await luuGiaiTrinh(cycledate, drill.cot, maChon, text, thang, canhBao)
     setGt(await layGiaiTrinh(cycledate, drill.cot))
     setChon(new Set())
     setMoGt(false)
@@ -332,7 +352,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     const out = coGt
       ? loc.map((r) => {
           const g = gt.get(khoaGt(r.ma_bravo, r.warehousecode))
-          return { ...r, giai_trinh: g?.noi_dung || '', thang_du_kien: fmtThang(g?.thang_du_kien), nguoi_giai_trinh: g?.nguoi_cap_nhat || '', luc_giai_trinh: g?.cap_nhat_luc || '' }
+          return { ...r, giai_trinh: g?.noi_dung || '', thang_du_kien: fmtThang(g?.thang_du_kien), warning: g?.canh_bao ? 'x' : '', nguoi_giai_trinh: g?.nguoi_cap_nhat || '', luc_giai_trinh: g?.cap_nhat_luc || '' }
         })
       : loc
     taiCsv(out, `chi_tiet_${cycledate}.csv`)
@@ -370,6 +390,16 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
               >
                 Giải trình ({fmtSo(chon.size)} mã × kho)
               </button>
+            )}
+            {coGt && (
+              <label
+                title="Chỉ hiện mã × kho có tick Warning trong giải trình"
+                className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-sm ${chiWarning ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-line text-ink2 hover:bg-band'}`}
+              >
+                <input type="checkbox" checked={chiWarning} onChange={(e) => setChiWarning(e.target.checked)} className="accent-orange-500" />
+                <AlertTriangle size={13} className="text-orange-500" />
+                Chỉ mã warning ({fmtSo(soWarning)})
+              </label>
             )}
             <input
               value={q}
@@ -426,8 +456,13 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                   const k = khoaGt(r.ma_bravo, r.warehousecode)
                   const daChon = coGt && chon.has(k)
                   const g = coGt ? gt.get(k) : null
+                  const cb = !!g?.canh_bao
                   return (
-                    <tr key={i} className={`border-b border-line ${daChon ? 'bg-blue-50' : 'bg-surface hover:bg-band'}`}>
+                    <tr
+                      key={i}
+                      title={cb ? 'Mã warning' : undefined}
+                      className={`border-b border-line ${daChon ? 'bg-blue-50' : 'bg-surface hover:bg-band'} ${cb ? 'text-orange-600' : ''}`}
+                    >
                       {coGt && (
                         <td className="sticky left-0 z-[1] bg-inherit px-2 py-1 text-center" style={{ width: W_CHON, minWidth: W_CHON }}>
                           <CheckBox checked={daChon} onChange={() => doiChon(k)} label={`Chọn mã ${r.ma_bravo} kho ${r.warehousecode}`} />
@@ -449,7 +484,10 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                         <td className="px-2 py-1">
                           {g ? (
                             <>
-                              <div className="whitespace-pre-wrap text-slate-700">{g.noi_dung}</div>
+                              <div className={`whitespace-pre-wrap ${cb ? 'text-orange-600' : 'text-slate-700'}`}>
+                                {cb && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
+                                {g.noi_dung}
+                              </div>
                               {g.thang_du_kien && (
                                 <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(g.thang_du_kien)}</div>
                               )}
@@ -475,6 +513,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
           hang={hangChon}
           giaTriCu={noiDungChung}
           thangCu={thangChung}
+          canhBaoCu={canhBaoChung}
           coCu={maChon.some((m) => gt.has(m))}
           tenLoai={TEN_LOAI.get(drill.cot) || drill.label}
           cycledate={cycledate}

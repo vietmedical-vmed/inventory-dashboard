@@ -32,6 +32,8 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   migration `20261030000010_thang_du_kien.sql`).
   Lô vừa cận date vừa chậm luân chuyển: giải trình của mã × kho dùng chung giữa nhóm HSD và nhóm CLC chứa
   lô đó (theo snapshot đang xem); ghi hoặc xoá một bên thì bên kia đổi theo (migration `20261030000017_giai_trinh_lien_ket.sql`).
+  Ô tick **Warning** (không bắt buộc) ở popup giải trình đánh dấu mã × kho cần chú ý: dòng lô hiện chữ cam,
+  lọc được bằng "Chỉ mã warning" ở chi tiết lô và tab Báo cáo giải trình (cột `canh_bao`, migration `20261030000021_giai_trinh_canh_bao.sql`).
 - Tab **Tiến độ giải trình** (RPC `tong_hop_giai_trinh`, migration `20261030000008_tong_hop_giai_trinh.sql`):
   thẻ tiến độ theo loại hàng (cận date, hết date / hỏng, chậm luân chuyển; bấm thẻ để lọc), bảng đã/tổng mã theo
   BU / nhóm SP × loại (bấm ô mở drawer để giải trình) và danh sách mã chưa / đã giải trình, tải CSV được.
