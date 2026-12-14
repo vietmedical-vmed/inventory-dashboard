@@ -33,7 +33,7 @@ const tenKhoi = (s) => s.toLocaleLowerCase('vi').replace(/(^|\s)(\S)/g, (_, a, b
 const TABS = [
   { key: 'excel', label: 'Tổng quan', sub: 'Tồn kho hàng đang kinh doanh theo BU / nhóm SP, bố cục như file báo cáo Excel' },
   { key: 'so_sanh', label: 'Xu hướng tồn kho', sub: 'Tổng tồn kho hàng đang KD qua các kỳ' },
-  { key: 'giai_trinh', label: 'Tiến độ giải trình', sub: 'Mã cần giải trình theo loại hàng: cận date, hết date / hỏng, chậm luân chuyển' },
+  { key: 'giai_trinh', label: 'Tiến độ giải trình', sub: 'Mã × kho cần giải trình theo loại hàng: cận date, hết date / hỏng, chậm luân chuyển' },
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
 

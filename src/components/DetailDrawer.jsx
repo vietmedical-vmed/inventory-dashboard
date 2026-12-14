@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LOAI_GIAI_TRINH, fmtThang, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangInput } from '../lib/report'
+import { LOAI_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, tachKhoaGt, thangInput } from '../lib/report'
 import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 
 const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
 const COT = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
+
+// 'MÃ @ KHO' để hiện danh sách đã chọn
+const hienKhoa = (k) => {
+  const { ma, kho } = tachKhoaGt(k)
+  return `${ma} @ ${kho}`
+}
 
 const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
@@ -25,7 +31,7 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
   )
 }
 
-/** Hộp nhập giải trình cho các mã đã chọn. */
+/** Hộp nhập giải trình cho các cặp mã × kho đã chọn (ma = mảng khoaGt). */
 function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
   const [text, setText] = useState(giaTriCu)
   const [thang, setThang] = useState(thangCu)
@@ -69,7 +75,7 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
   }
 
   const xoa = () => {
-    if (window.confirm(`Xoá giải trình của ${ma.length} mã đã chọn?`)) ghi('', '')
+    if (window.confirm(`Xoá giải trình của ${ma.length} mã × kho đã chọn?`)) ghi('', '')
   }
 
   return (
@@ -83,8 +89,8 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
     >
       <div className="w-full max-w-lg rounded-xl bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="text-xs text-slate-500">Giải trình · {nhom}</div>
-        <div className="mb-2 font-semibold text-slate-800">{fmtSo(ma.length)} mã vật tư đã chọn</div>
-        <div className="mb-3 max-h-20 overflow-auto font-mono text-[11px] leading-relaxed text-slate-500">{ma.join(', ')}</div>
+        <div className="mb-2 font-semibold text-slate-800">{fmtSo(ma.length)} mã × kho đã chọn</div>
+        <div className="mb-3 max-h-20 overflow-auto font-mono text-[11px] leading-relaxed text-slate-500">{ma.map(hienKhoa).join(', ')}</div>
         <div className="mb-1 text-[13px] font-semibold text-slate-700">
           Nội dung giải trình <span className="text-red-600">*</span>
         </div>
@@ -118,7 +124,7 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
           />
         </label>
         <div className="mt-1 text-[11px] text-slate-400">
-          {ma.length > 1 ? 'Cùng một nội dung cho tất cả mã đã chọn. ' : ''}Bắt buộc nhập cả 2 trường. Ctrl+Enter để lưu.
+          {ma.length > 1 ? 'Cùng một nội dung cho tất cả mã × kho đã chọn. ' : ''}Bắt buộc nhập cả 2 trường. Ctrl+Enter để lưu.
         </div>
         {loi && <div className="mt-2 text-[12px] text-red-600">{loi}</div>}
         <div className="mt-3 flex justify-end gap-2">
@@ -205,7 +211,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     const s = q.trim().toLowerCase()
     if (!s) return rows
     return rows.filter((r) =>
-      [r.ma_bravo, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(r.ma_bravo)?.noi_dung].some(
+      [r.ma_bravo, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
         (v) => v && v.toLowerCase().includes(s),
       ),
     )
@@ -213,9 +219,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
   const tong = loc.reduce((s, r) => s + Number(r.gia_tri || 0), 0)
   const tieuDe = [drill.bu ? drill.buTen || drill.bu : `Khối ${khoi}`, drill.nhom && (drill.nhomTen || drill.nhom), drill.label].filter(Boolean).join(' · ')
 
-  // Mã Bravo (không trùng) trong danh sách đang lọc / toàn bộ
-  const maLoc = useMemo(() => [...new Set(loc.map((r) => r.ma_bravo))], [loc])
-  const maTatCa = useMemo(() => (rows ? [...new Set(rows.map((r) => r.ma_bravo))] : []), [rows])
+  // Cặp mã × kho (không trùng) trong danh sách đang lọc / toàn bộ; giải trình tách theo kho
+  const maLoc = useMemo(() => [...new Set(loc.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))], [loc])
+  const maTatCa = useMemo(() => (rows ? [...new Set(rows.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))] : []), [rows])
   const soDaGt = maTatCa.filter((m) => gt.has(m)).length
   const soChonLoc = maLoc.filter((m) => chon.has(m)).length
   const chonHet = maLoc.length > 0 && soChonLoc === maLoc.length
@@ -234,7 +240,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     })
 
   const maChon = [...chon]
-  // Các mã đã chọn cùng một nội dung thì điền sẵn để sửa
+  // Các mã × kho đã chọn cùng một nội dung thì điền sẵn để sửa
   const noiDungChung = (() => {
     const set = new Set(maChon.map((m) => gt.get(m)?.noi_dung || ''))
     return set.size === 1 ? [...set][0] : ''
@@ -254,7 +260,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
   const xuatCsv = () => {
     const out = coGt
       ? loc.map((r) => {
-          const g = gt.get(r.ma_bravo)
+          const g = gt.get(khoaGt(r.ma_bravo, r.warehousecode))
           return { ...r, giai_trinh: g?.noi_dung || '', thang_du_kien: fmtThang(g?.thang_du_kien), nguoi_giai_trinh: g?.nguoi_cap_nhat || '', luc_giai_trinh: g?.cap_nhat_luc || '' }
         })
       : loc
@@ -276,7 +282,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                   <>
                     {' · '}
                     <span className={soDaGt < maTatCa.length ? 'font-semibold text-amber-700' : 'font-semibold text-emerald-700'}>
-                      Đã giải trình {fmtSo(soDaGt)}/{fmtSo(maTatCa.length)} mã
+                      Đã giải trình {fmtSo(soDaGt)}/{fmtSo(maTatCa.length)} mã × kho
                     </span>
                   </>
                 )}
@@ -291,7 +297,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                 onClick={() => setMoGt(true)}
                 className="rounded-md bg-blue-600 px-3 py-1 text-sm font-semibold text-white hover:bg-blue-700"
               >
-                Giải trình ({fmtSo(chon.size)} mã)
+                Giải trình ({fmtSo(chon.size)} mã × kho)
               </button>
             )}
             <input
@@ -325,7 +331,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                         checked={chonHet}
                         indeterminate={soChonLoc > 0 && !chonHet}
                         onChange={chonTatCa}
-                        label="Chọn tất cả mã"
+                        label="Chọn tất cả mã × kho"
                       />
                     </th>
                   )}
@@ -337,13 +343,14 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
               </thead>
               <tbody>
                 {loc.map((r, i) => {
-                  const daChon = coGt && chon.has(r.ma_bravo)
-                  const g = coGt ? gt.get(r.ma_bravo) : null
+                  const k = khoaGt(r.ma_bravo, r.warehousecode)
+                  const daChon = coGt && chon.has(k)
+                  const g = coGt ? gt.get(k) : null
                   return (
                     <tr key={i} className={`border-b border-line ${daChon ? 'bg-blue-50' : 'hover:bg-band'}`}>
                       {coGt && (
                         <td className="px-2 py-1 text-center">
-                          <CheckBox checked={daChon} onChange={() => doiChon(r.ma_bravo)} label={`Chọn mã ${r.ma_bravo}`} />
+                          <CheckBox checked={daChon} onChange={() => doiChon(k)} label={`Chọn mã ${r.ma_bravo} kho ${r.warehousecode}`} />
                         </td>
                       )}
                       <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_bravo}</td>

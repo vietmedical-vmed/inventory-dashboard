@@ -12,7 +12,7 @@ const HIEN_TOI_DA = 500
 const tr = (v) => (Math.abs(v) < 0.5 ? '0' : fmtTr(v))
 const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
-/** Đếm số mã và giá trị, tổng / đã giải trình. */
+/** Đếm số mã × kho và giá trị, tổng / đã giải trình. */
 function tinh(list) {
   const t = { ma: 0, maDa: 0, gt: 0, gtDa: 0 }
   for (const r of list) {
@@ -96,7 +96,7 @@ function OTienDo({ t, onClick, dam }) {
   return (
     <td
       onClick={onClick}
-      title={`Đã giải trình ${t.maDa}/${t.ma} mã · ${tr(t.gtDa)}/${tr(t.gt)} triệu VNĐ${onClick ? ' — bấm để xem lô và giải trình' : ''}`}
+      title={`Đã giải trình ${t.maDa}/${t.ma} mã × kho · ${tr(t.gtDa)}/${tr(t.gt)} triệu VNĐ${onClick ? ' — bấm để xem lô và giải trình' : ''}`}
       className={`border-l border-white px-2 py-1.5 text-center ${MAU_O[m]} ${onClick ? 'cursor-pointer hover:brightness-95 hover:ring-1 hover:ring-inset hover:ring-blue-400' : ''}`}
     >
       <span className={`num inline-flex items-center gap-1 text-[12px] ${dam ? 'font-bold' : 'font-medium'}`}>
@@ -259,7 +259,7 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
     return theoNhom
       .filter((r) => trangThai === 'all' || (trangThai === 'da') === !!r.noi_dung)
       .filter((r) => bu === 'all' || r.bu === bu)
-      .filter((r) => !s || [r.ma_bravo, r.ten_mat_hang, r.noi_dung, r.nguoi_cap_nhat].some((v) => v && v.toLowerCase().includes(s)))
+      .filter((r) => !s || [r.ma_bravo, r.ma_ncc, r.kho, r.ten_mat_hang, r.noi_dung, r.nguoi_cap_nhat].some((v) => v && v.toLowerCase().includes(s)))
       .sort((a, b) => !!a.noi_dung - !!b.noi_dung || b.gia_tri - a.gia_tri)
   }, [theoNhom, trangThai, bu, q])
 
@@ -286,7 +286,10 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
         bu: ten.bu(r.bu),
         nhom_sp: ten.nhom(r.bu, r.nhom_sp),
         ma_bravo: r.ma_bravo,
+        ma_ncc: r.ma_ncc || '',
         ten_mat_hang: r.ten_mat_hang,
+        kho: r.kho,
+        so_luong: r.so_luong,
         so_lo: r.so_lo,
         gia_tri_trieu: Math.round(r.gia_tri * 100) / 100,
         giai_trinh: r.noi_dung || '',
@@ -320,8 +323,8 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
         ))}
       </div>
       <div className="-mt-2 text-[11px] text-slate-400">
-        Bấm thẻ để lọc theo loại hàng. Một mã thuộc nhiều loại (vd vừa HSD dưới 6 tháng vừa tồn trên 24T) phải giải trình
-        ở từng loại và được đếm ở từng loại.
+        Bấm thẻ để lọc theo loại hàng. Giải trình tách theo mã hàng × kho: cùng mã ở nhiều kho thì giải trình và đếm
+        riêng từng kho. Một mã thuộc nhiều loại (vd vừa HSD dưới 6 tháng vừa tồn trên 24T) phải giải trình ở từng loại.
         {moi && (
           <>
             {' '}
@@ -332,7 +335,7 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
 
       <Panel
         title="Tiến độ theo BU / nhóm SP"
-        subtitle={`Số mã đã giải trình / số mã cần giải trình${nhomChon ? ` · ${nhomChon.label}` : ''} · ${fmtSo(soBuXong.xong)}/${fmtSo(soBuXong.tong)} BU đã xong`}
+        subtitle={`Số mã × kho đã giải trình / cần giải trình${nhomChon ? ` · ${nhomChon.label}` : ''} · ${fmtSo(soBuXong.xong)}/${fmtSo(soBuXong.tong)} BU đã xong`}
         right={
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect label="Sắp xếp" value={sapXep} options={SAP_XEP} onChange={setSapXep} />
@@ -443,8 +446,8 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
       </Panel>
 
       <Panel
-        title="Danh sách mã cần giải trình"
-        subtitle={`${fmtSo(danhSach.length)} mã · ${tr(danhSach.reduce((s, r) => s + r.gia_tri, 0))} triệu VNĐ · chưa giải trình xếp trước, giá trị lớn trước`}
+        title="Danh sách mã × kho cần giải trình"
+        subtitle={`${fmtSo(danhSach.length)} mã × kho · ${tr(danhSach.reduce((s, r) => s + r.gia_tri, 0))} triệu VNĐ · chưa giải trình xếp trước, giá trị lớn trước`}
         right={
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect
@@ -468,7 +471,7 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Tìm mã, tên, giải trình…"
+                placeholder="Tìm mã, mã NCC, kho, tên, giải trình…"
                 className="w-44 outline-none"
               />
             </label>
@@ -490,7 +493,10 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
                 <th className={`${TH} text-left`}>Loại hàng</th>
                 <th className={`${TH} text-left`}>BU / Nhóm SP</th>
                 <th className={`${TH} text-left`}>Mã hàng</th>
+                <th className={`${TH} text-left`}>Mã NCC</th>
                 <th className={`${TH} text-left`}>Tên mặt hàng</th>
+                <th className={`${TH} text-left`}>Kho</th>
+                <th className={`${TH} text-right`}>SL</th>
                 <th className={`${TH} text-right`}>Số lô</th>
                 <th className={`${TH} text-right`}>Giá trị (Tr)</th>
                 <th className={`${TH} min-w-[280px] text-left`}>Giải trình</th>
@@ -499,8 +505,8 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
             <tbody>
               {danhSach.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                    {trangThai === 'chua' && theoNhom.length ? 'Đã giải trình hết các mã trong bộ lọc này.' : 'Không có mã nào.'}
+                  <td colSpan={10} className="px-3 py-6 text-center text-slate-400">
+                    {trangThai === 'chua' && theoNhom.length ? 'Đã giải trình hết các mã × kho trong bộ lọc này.' : 'Không có mã nào.'}
                   </td>
                 </tr>
               )}
@@ -508,7 +514,7 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
                 const l = LOAI.get(r.loai)
                 return (
                   <tr
-                    key={`${r.loai}|${r.ma_bravo}`}
+                    key={`${r.loai}|${r.ma_bravo}|${r.kho}`}
                     onClick={() => drill(r.bu, r.nhom_sp, r.loai)}
                     title="Bấm để xem lô và giải trình"
                     className="cursor-pointer border-t border-slate-100 align-top hover:bg-blue-50"
@@ -524,7 +530,10 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
                       <div className="text-[11px] text-slate-400">{ten.bu(r.bu)}</div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-1.5 font-mono">{r.ma_bravo}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono">{r.ma_ncc}</td>
                     <td className="min-w-[220px] px-3 py-1.5">{r.ten_mat_hang}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5">{r.kho}</td>
+                    <td className="num px-3 py-1.5 text-right">{fmtSo(r.so_luong)}</td>
                     <td className="num px-3 py-1.5 text-right">{fmtSo(r.so_lo)}</td>
                     <td className="num px-3 py-1.5 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
                     <td className="px-3 py-1.5">
@@ -549,7 +558,7 @@ export default function GiaiTrinhTongHop({ cycledate, khoi, model, phienBan, onD
           </table>
           {danhSach.length > HIEN_TOI_DA && (
             <div className="border-t border-slate-100 px-3 py-2 text-[11px] text-slate-400">
-              Hiển thị {fmtSo(HIEN_TOI_DA)}/{fmtSo(danhSach.length)} mã giá trị lớn nhất — lọc thêm hoặc tải CSV để xem hết.
+              Hiển thị {fmtSo(HIEN_TOI_DA)}/{fmtSo(danhSach.length)} mã × kho giá trị lớn nhất — lọc thêm hoặc tải CSV để xem hết.
             </div>
           )}
         </div>

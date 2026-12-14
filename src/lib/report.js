@@ -117,10 +117,17 @@ export const napExcel = (duLieu, ghi) => goi('nap_excel', { p_du_lieu: duLieu, p
 // Nhóm hàng phải giải trình theo mã Bravo (cận date, hết date, chậm luân chuyển)
 export const LOAI_GIAI_TRINH = new Set(['hsd_6_12t', 'hsd_duoi_6t', 'het_han', 'clc_tren_24t', 'clc_tren_12t'])
 
-/** Giải trình của tháng chứa snapshot cho 1 nhóm: Map ma_bravo -> { noi_dung, nguoi_cap_nhat, cap_nhat_luc }. */
+/** Khoá giải trình: mã hàng × kho. */
+export const khoaGt = (ma, kho) => `${ma}|${kho ?? ''}`
+export const tachKhoaGt = (k) => {
+  const i = k.indexOf('|')
+  return { ma: k.slice(0, i), kho: k.slice(i + 1) }
+}
+
+/** Giải trình của tháng chứa snapshot cho 1 nhóm: Map khoaGt(mã, kho) -> { noi_dung, nguoi_cap_nhat, cap_nhat_luc }. */
 export async function layGiaiTrinh(cycledate, loai) {
   const rows = await rpc('ds_giai_trinh', { p_cycledate: cycledate, p_loai: loai })
-  return new Map(rows.map((r) => [r.ma_bravo, r]))
+  return new Map(rows.map((r) => [khoaGt(r.ma_bravo, r.kho), r]))
 }
 
 // Nhóm hàng giải trình, gom theo loại hàng cho màn tổng hợp tiến độ
@@ -152,14 +159,16 @@ export const layTongHopGiaiTrinh = async (cycledate, khoi) =>
     ...r,
     gia_tri: Number(r.gia_tri) || 0,
     so_lo: Number(r.so_lo) || 0,
+    so_luong: Number(r.so_luong) || 0,
   }))
 
-/** Ghi cùng nội dung + tháng dự kiến ('YYYY-MM' hoặc rỗng) cho nhiều mã; nội dung rỗng = xoá. */
-export const luuGiaiTrinh = (cycledate, loai, maBravo, noiDung, thangDuKien = '') =>
+/** Ghi cùng nội dung + tháng dự kiến ('YYYY-MM' hoặc rỗng) cho nhiều cặp mã × kho (mảng khoaGt); nội dung rỗng = xoá. */
+export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '') =>
   rpc('luu_giai_trinh', {
     p_cycledate: cycledate,
     p_loai: loai,
-    p_ma_bravo: maBravo,
+    p_ma_bravo: khoa.map((k) => tachKhoaGt(k).ma),
+    p_kho: khoa.map((k) => tachKhoaGt(k).kho),
     p_noi_dung: noiDung,
     p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
   })
