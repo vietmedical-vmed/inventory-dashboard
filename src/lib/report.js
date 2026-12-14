@@ -225,4 +225,11 @@ export async function layDanhSachThang() {
   return du.length ? du : rows
 }
 
-export const pct = (a, b) => (a == null || b == null || b === 0 ? null : (a - b) / b)
+/** Tháng của kỳ (cycledate) chưa kết thúc: cùng tháng hoặc sau tháng hiện tại. */
+export const thangChuaHet = (cycledate, homNay = new Date()) =>
+  !!cycledate && cycledate.slice(0, 7) >= iso(homNay).slice(0, 7)
+
+/** Kỳ mặc định: tháng gần nhất đã hết; không có thì lấy kỳ đầu danh sách. */
+export const kyMacDinh = (ds) => ds.find((c) => !thangChuaHet(c)) || ds[0] || null
+
+export const pct =(a, b) => (a == null || b == null || b === 0 ? null : (a - b) / b)

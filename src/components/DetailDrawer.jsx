@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LOAI_GIAI_TRINH, NHOM_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangInput } from '../lib/report'
+import { LOAI_GIAI_TRINH, NHOM_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangChuaHet, thangInput } from '../lib/report'
 import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { XIcon } from './ui'
@@ -40,7 +40,7 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
  * hang: [{ khoa, ma_bravo, ma_ncc, kho, so_luong, gia_tri }] (SL, giá trị cộng các lô).
  * Chỉ đóng bằng nút X, Huỷ hoặc Esc: click ra ngoài không đóng để khỏi mất nội dung đang gõ.
  */
-function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, onClose, onLuu }) {
+function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, cycledate, chuaHetThang, onClose, onLuu }) {
   const [text, setText] = useState(giaTriCu)
   const [thang, setThang] = useState(thangCu)
   const [dangLuu, setDangLuu] = useState(false)
@@ -79,6 +79,11 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, onClose, onLuu
       setLoi(thieuText && thieuThang ? 'Nhập nội dung giải trình và tháng dự kiến.' : thieuText ? 'Nhập nội dung giải trình.' : 'Chọn tháng dự kiến.')
       return
     }
+    if (
+      chuaHetThang &&
+      !window.confirm(`Tháng ${fmtThang(cycledate)} chưa kết thúc, số liệu tồn kho còn thay đổi.\nVẫn lưu giải trình cho kỳ này?`)
+    )
+      return
     ghi(text, thang)
   }
 
@@ -472,6 +477,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
           thangCu={thangChung}
           coCu={maChon.some((m) => gt.has(m))}
           tenLoai={TEN_LOAI.get(drill.cot) || drill.label}
+          cycledate={cycledate}
+          chuaHetThang={thangChuaHet(cycledate)}
           onClose={() => setMoGt(false)}
           onLuu={luu}
         />
