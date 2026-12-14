@@ -48,6 +48,7 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
 | Đơn giá, BU, nhóm SP, PL hàng hóa | `app_inventory.dm_hang_ton_kho` — nạp từ sheet `DuLieu_goc`, **có phiên bản** |
 | Thứ tự nhóm, GV bán TB, số liệu các kỳ đã chốt | `dm_nhom_bao_cao`, `gv_ban_tb`, `ton_kho_ky` |
 | Mã kho không tính tồn | `app_inventory.kho_loai_tru` — mã kho "không lấy dữ liệu tồn kho" ở sheet `Mã kho` / `có lấy dữ liệu?` (Sheet2) của file tài chính, thay cả danh sách mỗi lần nạp file có sheet này. `_dong_ton_kho` bỏ các kho này và bỏ dòng tồn âm, như file tài chính từ kỳ 30/11/2026 (migration `20261030000018_kho_loai_tru.sql`). Màn kiểm tra dữ liệu vẫn thấy các dòng này |
+| Kho của hàng NSCT | Hàng BU NSCT chỉ tính ở kho có đuôi `.NS`; tồn NSCT ở kho DA không có đuôi `.NS` bị bỏ (migration `20261030000020_nsct_kho_ns.sql`). Kho GU / HU / TS vẫn tính |
 
 Quy tắc phân loại (giống công thức Excel):
 
