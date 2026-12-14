@@ -362,7 +362,7 @@ function Dashboard({ user, onDangXuat }) {
         )}
       </main>
 
-      {drill && <DetailDrawer drill={drill} cycledate={cycledate} khoi={khoi} tenNhom={data?.ten.nhom} onClose={closeDrill} />}
+      {drill && <DetailDrawer drill={drill} cycledate={cycledate} khoi={khoi} onClose={closeDrill} />}
     </div>
   )
 }

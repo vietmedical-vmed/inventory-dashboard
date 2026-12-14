@@ -4,8 +4,14 @@ import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { XIcon } from './ui'
 
-const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
-const COT = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
+// 3 cột đầu cố định khi cuộn ngang (độ rộng cố định để tính vị trí left)
+const CO_DINH = [
+  { ten: 'Mã hàng', w: 136 },
+  { ten: 'Mã NCC', w: 136 },
+  { ten: 'Tên mặt hàng', w: 260 },
+]
+const W_CHON = 32 // cột checkbox giải trình, cũng cố định
+const COT = ['Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển']
 
 // Tên loại giải trình, vd hsd_6_12t -> 'HSD 6-12 tháng'
 const TEN_LOAI = new Map(NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => [l.key, l.label])))
@@ -200,7 +206,7 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, onClose, onLuu
   )
 }
 
-export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n) => n, onClose }) {
+export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const [rows, setRows] = useState(null)
   // RPC trả tối đa 5.000 dòng (trước khi gộp)
   const [catBot, setCatBot] = useState(false)
@@ -252,7 +258,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     const s = q.trim().toLowerCase()
     if (!s) return rows
     return rows.filter((r) =>
-      [r.ma_bravo, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
+      [r.ma_bravo, r.ma_ncc, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
         (v) => v && v.toLowerCase().includes(s),
       ),
     )
@@ -279,6 +285,10 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
       for (const m of maLoc) chonHet ? s.delete(m) : s.add(m)
       return s
     })
+
+  // Vị trí left của 3 cột cố định (sau cột checkbox nếu có)
+  const trai = CO_DINH.reduce((a, c, j) => [...a, j ? a[j - 1] + CO_DINH[j - 1].w : coGt ? W_CHON : 0], [])
+  const oCoDinh = (j) => ({ left: trai[j], width: CO_DINH[j].w, minWidth: CO_DINH[j].w, maxWidth: CO_DINH[j].w })
 
   const maChon = [...chon]
   // Thông tin hàng cho popup: mỗi mã × kho đã chọn, SL và giá trị cộng các lô
@@ -358,7 +368,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={coGt ? 'Tìm mã, tên, kho, lô, giải trình…' : 'Tìm mã, tên, kho, lô…'}
+              placeholder={coGt ? 'Tìm mã, mã NCC, tên, kho, lô, giải trình…' : 'Tìm mã, mã NCC, tên, kho, lô…'}
               className="w-56 rounded border border-line bg-page px-2 py-1 text-sm"
             />
             <button
@@ -381,7 +391,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
               <thead className="sticky top-0 z-10 bg-band text-left">
                 <tr>
                   {coGt && (
-                    <th className="w-8 border-b border-line px-2 py-1.5 text-center">
+                    <th className="sticky left-0 z-20 border-b border-line bg-band px-2 py-1.5 text-center" style={{ width: W_CHON, minWidth: W_CHON }}>
                       <CheckBox
                         checked={chonHet}
                         indeterminate={soChonLoc > 0 && !chonHet}
@@ -390,6 +400,15 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                       />
                     </th>
                   )}
+                  {CO_DINH.map((c, j) => (
+                    <th
+                      key={c.ten}
+                      className={`sticky z-20 whitespace-nowrap border-b border-line bg-band px-2 py-1.5 font-semibold ${j === CO_DINH.length - 1 ? 'shadow-[inset_-1px_0_0_var(--line)]' : ''}`}
+                      style={{ left: trai[j], width: c.w, minWidth: c.w, maxWidth: c.w }}
+                    >
+                      {c.ten}
+                    </th>
+                  ))}
                   {COT.map((h) => (
                     <th key={h} className="whitespace-nowrap border-b border-line px-2 py-1.5 font-semibold">{h}</th>
                   ))}
@@ -402,16 +421,15 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                   const daChon = coGt && chon.has(k)
                   const g = coGt ? gt.get(k) : null
                   return (
-                    <tr key={i} className={`border-b border-line ${daChon ? 'bg-blue-50' : 'hover:bg-band'}`}>
+                    <tr key={i} className={`border-b border-line ${daChon ? 'bg-blue-50' : 'bg-surface hover:bg-band'}`}>
                       {coGt && (
-                        <td className="px-2 py-1 text-center">
+                        <td className="sticky left-0 z-[1] bg-inherit px-2 py-1 text-center" style={{ width: W_CHON, minWidth: W_CHON }}>
                           <CheckBox checked={daChon} onChange={() => doiChon(k)} label={`Chọn mã ${r.ma_bravo} kho ${r.warehousecode}`} />
                         </td>
                       )}
-                      <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_bravo}</td>
-                      <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_ncc}</td>
-                      <td className="min-w-[220px] px-2 py-1">{r.ten_mat_hang}</td>
-                      <td className="whitespace-nowrap px-2 py-1">{tenNhom(r.bu, r.nhom_sp)}</td>
+                      <td className="sticky z-[1] truncate bg-inherit px-2 py-1 font-mono" style={oCoDinh(0)} title={r.ma_bravo}>{r.ma_bravo}</td>
+                      <td className="sticky z-[1] truncate bg-inherit px-2 py-1 font-mono" style={oCoDinh(1)} title={r.ma_ncc}>{r.ma_ncc}</td>
+                      <td className="sticky z-[1] bg-inherit px-2 py-1 shadow-[inset_-1px_0_0_var(--line)]" style={oCoDinh(2)}>{r.ten_mat_hang}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.warehousecode}</td>
                       <td className="px-2 py-1">{r.so_lo}</td>
                       <td className="max-w-[160px] break-all px-2 py-1">{r.serialcode}</td>
@@ -421,7 +439,6 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                       <td className="num px-2 py-1 text-right font-semibold">{fmtTr3(r.gia_tri)}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>
-                      <td className="whitespace-nowrap px-2 py-1">{TRANG_THAI[r.nhom_trang_thai] || r.nhom_trang_thai}</td>
                       {coGt && (
                         <td className="px-2 py-1">
                           {g ? (
