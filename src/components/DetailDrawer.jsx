@@ -6,24 +6,7 @@ import { taiCsv } from '../lib/exportExcel'
 const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
 const COT = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
 
-/** Gộp các dòng giống hệt nhau trừ số lượng (và giá trị = SL × đơn giá): cộng SL, giá trị. */
-function gopDong(rows) {
-  const map = new Map()
-  for (const r of rows) {
-    const { so_luong, gia_tri, ...khac } = r
-    const k = JSON.stringify(khac)
-    const cu = map.get(k)
-    if (cu) {
-      cu.so_luong = Number(cu.so_luong || 0) + Number(so_luong || 0)
-      cu.gia_tri = Number(cu.gia_tri || 0) + Number(gia_tri || 0)
-    } else {
-      map.set(k, { ...r })
-    }
-  }
-  return [...map.values()]
-}
-
-const fmtLuc =(s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
+const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
 function CheckBox({ checked, indeterminate = false, onChange, label }) {
   const ref = useRef(null)
@@ -188,11 +171,11 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     setErr(null)
     setChon(new Set())
     layChiTiet({ p_cycledate: cycledate, p_khoi: khoi, p_bu: drill.bu, p_nhom_sp: drill.nhom, p_cot: drill.cot })
-      // gộp dòng trùng mọi thông tin trừ SL; mã hàng A → Z, các lô cùng mã liền nhau, giá trị lớn trước
+      // RPC đã gộp dòng (migration 0014); mã hàng A → Z, các lô cùng mã liền nhau, giá trị lớn trước
       .then((r) => {
         setCatBot(r.length >= 5000)
         setRows(
-          gopDong(r).sort(
+          [...r].sort(
             (a, b) =>
               (a.ma_bravo || '').localeCompare(b.ma_bravo || '', 'vi', { numeric: true }) ||
               Number(b.gia_tri || 0) - Number(a.gia_tri || 0),
