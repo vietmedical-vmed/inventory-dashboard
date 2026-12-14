@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LOAI_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, tachKhoaGt, thangInput } from '../lib/report'
+import { LOAI_GIAI_TRINH, NHOM_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangInput } from '../lib/report'
 import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
+import { XIcon } from './ui'
 
 const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
 const COT = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
 
-// 'MÃ @ KHO' để hiện danh sách đã chọn
-const hienKhoa = (k) => {
-  const { ma, kho } = tachKhoaGt(k)
-  return `${ma} @ ${kho}`
-}
+// Tên loại giải trình, vd hsd_6_12t -> 'HSD 6-12 tháng'
+const TEN_LOAI = new Map(NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => [l.key, l.label])))
 
 const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
@@ -31,8 +29,12 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
   )
 }
 
-/** Hộp nhập giải trình cho các cặp mã × kho đã chọn (ma = mảng khoaGt). */
-function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
+/**
+ * Hộp nhập giải trình cho các cặp mã × kho đã chọn.
+ * hang: [{ khoa, ma_bravo, ma_ncc, kho, so_luong, gia_tri }] (SL, giá trị cộng các lô).
+ * Chỉ đóng bằng nút X, Huỷ hoặc Esc: click ra ngoài không đóng để khỏi mất nội dung đang gõ.
+ */
+function GiaiTrinhModal({ hang, giaTriCu, thangCu, coCu, tenLoai, onClose, onLuu }) {
   const [text, setText] = useState(giaTriCu)
   const [thang, setThang] = useState(thangCu)
   const [dangLuu, setDangLuu] = useState(false)
@@ -75,22 +77,61 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
   }
 
   const xoa = () => {
-    if (window.confirm(`Xoá giải trình của ${ma.length} mã × kho đã chọn?`)) ghi('', '')
+    if (window.confirm(`Xoá giải trình của ${hang.length} mã × kho đã chọn?`)) ghi('', '')
   }
 
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4"
-      onClick={(e) => {
-        // không để click nền lan ra đóng luôn drawer chi tiết
-        e.stopPropagation()
-        onClose()
-      }}
+      // không để click nền lan ra đóng drawer chi tiết; popup không đóng khi click ra ngoài
+      onClick={(e) => e.stopPropagation()}
     >
-      <div className="w-full max-w-lg rounded-xl bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="text-xs text-slate-500">Giải trình · {nhom}</div>
-        <div className="mb-2 font-semibold text-slate-800">{fmtSo(ma.length)} mã × kho đã chọn</div>
-        <div className="mb-3 max-h-20 overflow-auto font-mono text-[11px] leading-relaxed text-slate-500">{ma.map(hienKhoa).join(', ')}</div>
+      <div className="relative w-full max-w-2xl rounded-xl bg-white p-4 shadow-2xl">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng"
+          title="Đóng (Esc)"
+          className="absolute right-3 top-3 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        >
+          <XIcon size={18} />
+        </button>
+        <div className="mb-3 pr-8 text-[15px] text-slate-600">
+          Giải trình · <span className="font-semibold text-slate-900">{tenLoai}</span>
+        </div>
+        <div className="mb-3 max-h-48 overflow-auto rounded-md border border-slate-200">
+          <table className="min-w-full text-[12px]">
+            <thead className="sticky top-0 bg-slate-50 text-left text-slate-500">
+              <tr>
+                <th className="px-2 py-1 font-semibold">Mã hàng</th>
+                <th className="px-2 py-1 font-semibold">Mã NCC</th>
+                <th className="px-2 py-1 font-semibold">Kho</th>
+                <th className="px-2 py-1 text-right font-semibold">SL</th>
+                <th className="px-2 py-1 text-right font-semibold">Giá trị (Tr)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hang.map((h) => (
+                <tr key={h.khoa} className="border-t border-slate-100">
+                  <td className="whitespace-nowrap px-2 py-1 font-mono">{h.ma_bravo}</td>
+                  <td className="whitespace-nowrap px-2 py-1 font-mono">{h.ma_ncc}</td>
+                  <td className="whitespace-nowrap px-2 py-1">{h.kho}</td>
+                  <td className="num px-2 py-1 text-right">{fmtSo(h.so_luong)}</td>
+                  <td className="num px-2 py-1 text-right">{fmtTr3(h.gia_tri)}</td>
+                </tr>
+              ))}
+            </tbody>
+            {hang.length > 1 && (
+              <tfoot>
+                <tr className="border-t border-slate-200 bg-slate-50 font-semibold">
+                  <td colSpan={3} className="px-2 py-1">Tổng {fmtSo(hang.length)} mã × kho</td>
+                  <td className="num px-2 py-1 text-right">{fmtSo(hang.reduce((s, h) => s + h.so_luong, 0))}</td>
+                  <td className="num px-2 py-1 text-right">{fmtTr3(hang.reduce((s, h) => s + h.gia_tri, 0))}</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
         <div className="mb-1 text-[13px] font-semibold text-slate-700">
           Nội dung giải trình <span className="text-red-600">*</span>
         </div>
@@ -124,7 +165,7 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
           />
         </label>
         <div className="mt-1 text-[11px] text-slate-400">
-          {ma.length > 1 ? 'Cùng một nội dung cho tất cả mã × kho đã chọn. ' : ''}Bắt buộc nhập cả 2 trường. Ctrl+Enter để lưu.
+          {hang.length > 1 ? 'Cùng một nội dung cho tất cả mã × kho đã chọn. ' : ''}Bắt buộc nhập cả 2 trường. Ctrl+Enter để lưu.
         </div>
         {loi && <div className="mt-2 text-[12px] text-red-600">{loi}</div>}
         <div className="mt-3 flex justify-end gap-2">
@@ -240,6 +281,20 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     })
 
   const maChon = [...chon]
+  // Thông tin hàng cho popup: mỗi mã × kho đã chọn, SL và giá trị cộng các lô
+  const hangChon = useMemo(() => {
+    if (!moGt || !rows) return []
+    const m = new Map()
+    for (const r of rows) {
+      const k = khoaGt(r.ma_bravo, r.warehousecode)
+      if (!chon.has(k)) continue
+      const h = m.get(k) || { khoa: k, ma_bravo: r.ma_bravo, ma_ncc: r.ma_ncc, kho: r.warehousecode, so_luong: 0, gia_tri: 0 }
+      h.so_luong += Number(r.so_luong || 0)
+      h.gia_tri += Number(r.gia_tri || 0)
+      m.set(k, h)
+    }
+    return [...m.values()]
+  }, [moGt, rows, chon])
   // Các mã × kho đã chọn cùng một nội dung thì điền sẵn để sửa
   const noiDungChung = (() => {
     const set = new Set(maChon.map((m) => gt.get(m)?.noi_dung || ''))
@@ -394,11 +449,11 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
       </div>
       {moGt && (
         <GiaiTrinhModal
-          ma={maChon}
+          hang={hangChon}
           giaTriCu={noiDungChung}
           thangCu={thangChung}
           coCu={maChon.some((m) => gt.has(m))}
-          nhom={drill.label}
+          tenLoai={TEN_LOAI.get(drill.cot) || drill.label}
           onClose={() => setMoGt(false)}
           onLuu={luu}
         />
