@@ -140,7 +140,7 @@ export async function xuatExcel({ model, cycledate, khoi, canhBao, nhanKy, tenLo
  * Xuất màn "Báo cáo giải trình": sheet Ly_do (gom theo nội dung, cùng thứ tự màn hình)
  * và sheet Chi_tiet (mỗi dòng 1 mã × kho × loại).
  */
-export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, ten, tenLoai, cycledate, khoiTen, buTen, thangNay }) {
+export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenLoai, cycledate, khoiTen, buTen, thangNay }) {
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   const vien = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }
@@ -238,6 +238,28 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, ten, tenLoai, cycl
     if (x.canh_bao) row.eachCell((cell) => (cell.font = { ...(cell.font || {}), color: { argb: 'FFEA580C' } }))
   }
   ct.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: cot2.length } }
+
+  // ---------- Mã warning: mỗi dòng 1 mã × kho, giá trị theo loại lớn nhất ----------
+  if (warning?.length) {
+    const wn = wb.addWorksheet('Warning', { views: [{ state: 'frozen', ySplit: 4 }] })
+    const cot3 = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'BU', 'Nhóm SP', 'Kho', 'Loại', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Người giải trình']
+    tieuDe(wn, cot3.length, 'Mã × kho được tick Warning. Mã thuộc nhiều loại: giá trị lấy loại lớn nhất, không cộng.')
+    wn.getRow(4).values = cot3
+    dauBang(wn.getRow(4))
+    let i = 5
+    for (const g of warning) {
+      const x = g.r
+      const row = wn.getRow(i++)
+      row.values = [
+        x.ma_bravo, x.ma_ncc || '', x.ten_mat_hang, ten.bu(x.bu), ten.nhom(x.bu, x.nhom_sp), x.kho,
+        g.loais.map((l) => tenLoai(l.loai)).join(', '), g.gt, x.noi_dung || '', thang(x.thang_du_kien), x.nguoi_cap_nhat || '',
+      ]
+      row.getCell(8).numFmt = '#,##0.00'
+      row.getCell(9).alignment = { wrapText: true, vertical: 'top' }
+    }
+    for (const [c, w] of [[1, 14], [2, 14], [3, 40], [4, 18], [5, 22], [6, 12], [7, 28], [8, 12], [9, 60], [10, 12], [11, 20]])
+      wn.getColumn(c).width = w
+  }
   for (const [c, w] of [[1, 16], [2, 18], [3, 22], [4, 14], [5, 14], [6, 40], [7, 12], [8, 10], [9, 8], [10, 12], [11, 60], [12, 12], [13, 10], [14, 10], [15, 20], [16, 16]])
     ct.getColumn(c).width = w
 

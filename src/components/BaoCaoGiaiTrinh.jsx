@@ -245,6 +245,116 @@ function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
   )
 }
 
+/**
+ * Gom dòng warning (mã × kho × loại) thành mã × kho; một mã × kho có thể ở nhiều loại
+ * (vd cận date và CLC cùng lô) nên giá trị lấy loại lớn nhất, không cộng.
+ */
+function gomWarning(list) {
+  const m = new Map()
+  for (const r of list) {
+    if (!r.canh_bao) continue
+    const k = `${r.ma_bravo}|${r.kho}`
+    const g = m.get(k) || { khoa: k, loais: [], gt: 0, r }
+    g.loais.push(r)
+    if (r.gia_tri > g.gt) {
+      g.gt = r.gia_tri
+      g.r = r
+    }
+    m.set(k, g)
+  }
+  return [...m.values()].sort((a, b) => b.gt - a.gt)
+}
+
+/** Panel tổng hợp mọi mã × kho có tick Warning trong phạm vi đang lọc. */
+function BangWarning({ list, ten, thangNay, onDrill }) {
+  const ds = useMemo(() => gomWarning(list), [list])
+  return (
+    <Panel
+      title={
+        <span className="flex items-center gap-1.5 text-orange-700">
+          <AlertTriangle size={14} /> Mã warning
+        </span>
+      }
+      subtitle={
+        ds.length
+          ? `${fmtSo(ds.length)} mã × kho · ${tr(ds.reduce((s, g) => s + g.gt, 0))} tr · giá trị theo loại lớn nhất khi mã thuộc nhiều loại`
+          : 'Mã × kho được tick Warning trong popup giải trình'
+      }
+    >
+      {ds.length === 0 ? (
+        <div className="py-6 text-center text-[12px] text-slate-400">Chưa có mã nào được tick Warning.</div>
+      ) : (
+        <div className="scroll-shadow max-h-[60vh] overflow-auto">
+          <table className="min-w-full text-[12px]">
+            <thead className="sticky top-0 z-10 bg-slate-50">
+              <tr>
+                <th className={`${TH} text-left`}>Mã hàng</th>
+                <th className={`${TH} text-left`}>Mã NCC</th>
+                <th className={`${TH} text-left`}>Tên mặt hàng</th>
+                <th className={`${TH} text-left`}>BU / Nhóm SP</th>
+                <th className={`${TH} text-left`}>Kho</th>
+                <th className={`${TH} text-left`}>Loại</th>
+                <th className={`${TH} whitespace-nowrap text-right`}>Giá trị (Tr)</th>
+                <th className={`${TH} min-w-[280px] text-left`}>Giải trình</th>
+                <th className={`${TH} whitespace-nowrap text-left`}>Dự kiến</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ds.map((g) => {
+                const r = g.r
+                const t = thangCua(r.thang_du_kien)
+                return (
+                  <tr
+                    key={g.khoa}
+                    onClick={() => onDrill(r)}
+                    title="Bấm để xem lô và sửa giải trình"
+                    className="cursor-pointer border-t border-slate-100 align-top text-orange-700 hover:bg-orange-50"
+                  >
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono">{r.ma_bravo}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono text-orange-600/80">{r.ma_ncc}</td>
+                    <td className="min-w-[200px] px-3 py-1.5">{r.ten_mat_hang}</td>
+                    <td className="px-3 py-1.5">
+                      <div>{ten.nhom(r.bu, r.nhom_sp)}</div>
+                      <div className="text-[11px] text-slate-400">{ten.bu(r.bu)}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-1.5">{r.kho}</td>
+                    <td className="px-3 py-1.5">
+                      <div className="flex flex-wrap gap-1">
+                        {g.loais.map((x) => {
+                          const l = LOAI.get(x.loai)
+                          return (
+                            <span
+                              key={x.loai}
+                              title={`${l?.label}: ${fmtTr(x.gia_tri)} tr`}
+                              className="flex items-center gap-1 whitespace-nowrap rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-600"
+                            >
+                              <span className="h-2 w-2 rounded-sm" style={{ background: l?.nhom.color }} aria-hidden />
+                              {l?.label}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    </td>
+                    <td className="num whitespace-nowrap px-3 py-1.5 text-right font-semibold">{fmtTr(g.gt)}</td>
+                    <td className="px-3 py-1.5">
+                      <div className="whitespace-pre-wrap">{r.noi_dung}</div>
+                      {r.nguoi_cap_nhat && <div className="text-[10px] text-slate-400">{r.nguoi_cap_nhat}</div>}
+                    </td>
+                    <td className={`whitespace-nowrap px-3 py-1.5 ${t && t < thangNay ? 'font-semibold text-red-600' : 'text-blue-700'}`}>
+                      {fmtThang(r.thang_du_kien)}
+                      {t && t < thangNay && <div className="text-[10px] font-normal">quá hạn</div>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
 const CACH_XEM = [
   { value: 'loai', label: 'Loại hàng → BU' },
   { value: 'bu', label: 'BU → Loại hàng' },
@@ -421,6 +531,7 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
       khoi: khoi2.map((k) => ({ ...k, con: k.con.map((c) => ({ ...c, lyDo: gomLyDo(c.list, thangNay) })) })),
       cach,
       rows: loc,
+      warning: gomWarning(theoBu.filter((r) => loai === 'all' || r.loai === loai)),
       ten,
       tenLoai: (x) => LOAI.get(x)?.label || x,
       cycledate,
@@ -556,6 +667,13 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             label: LOAI.get(l)?.label,
           })
         }
+      />
+
+      <BangWarning
+        list={theoBu.filter((r) => loai === 'all' || r.loai === loai)}
+        ten={ten}
+        thangNay={thangNay}
+        onDrill={drill}
       />
 
       {khoi2.length === 0 && <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>}
