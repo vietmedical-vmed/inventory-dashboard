@@ -21,6 +21,12 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   verify token, kiểm tra tài khoản còn active, rồi gọi RPC `security definer` trong `app_inventory`
   bằng service role. Anon không gọi RPC trực tiếp được (migration `20261030000006_chi_qua_api.sql`).
 - Giới hạn role được xem: sửa `ROLE_DUOC_XEM` trong `inventory-api` (rỗng = mọi tài khoản active).
+- Role `product_manager` chỉ xem BU mình phụ trách, đủ mọi nhóm SP của BU đó (kể cả nhóm không có trong danh mục
+  chung như Máy chính, Others-NSCT). BU = `users.bu` (`chcs` / `thnk` / `cttm`, đổi qua `map_bu`; `all` = mọi BU)
+  cộng BU của các nhóm ghi ở `users.scope` (đổi qua `map_nhom`). `inventory-api` lọc kết quả `bao_cao`, `chi_tiet`,
+  `ds_ton_kho_ky`, `tong_hop_giai_trinh`, `ds_giai_trinh` (BU của mã lấy từ RPC `nhom_cua_ma`, migration
+  `20261030000022_nhom_cua_ma.sql`) và từ chối `luu_giai_trinh` cho mã ngoài BU. Tổng khối của PM chỉ cộng các BU
+  được xem. Không xác định được BU nào = không thấy gì. Thêm role khác vào `ROLE_THEO_BU` nếu cần.
 - Tab "Kiểm tra dữ liệu" chỉ role `admin` thấy; `inventory-api` cũng từ chối `kiem_tra` với role khác
   (`RPC_ROLE`).
 - **Giải trình** (bảng `app_inventory.giai_trinh`, migration `20261030000007_giai_trinh.sql`): bấm ô của 5 cột

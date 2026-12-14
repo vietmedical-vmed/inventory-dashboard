@@ -11,6 +11,12 @@
 //   fn = nap_excel → nạp file báo cáo Excel đã đọc trên trình duyệt (p_ghi=false: chỉ xem trước). Chỉ admin.
 //   fn = 'lam_moi'  → { ok, token, expiresAt }  cấp lại token 2h (thông tin đọc lại từ shared.users)
 //
+//   product_manager chỉ thấy các BU mình phụ trách, đủ mọi nhóm SP của BU đó: BU lấy từ users.bu
+//   (chcs / thnk / cttm, đổi qua map_bu; "all" = mọi BU) cộng BU của các nhóm ghi ở users.scope (qua map_nhom).
+//   Server lọc kết quả bao_cao / chi_tiet / ds_ton_kho_ky / tong_hop_giai_trinh / ds_giai_trinh và từ chối
+//   luu_giai_trinh cho mã ngoài BU. Dòng tổng khối của kỳ đã chốt bị bỏ, client tự cộng từ các BU được xem.
+//   Không xác định được BU nào = không thấy gì.
+//
 //   Anon không gọi RPC trực tiếp được nữa (migration 20261030000006): mọi lần đọc phải có token
 //   hợp lệ và tài khoản còn active trong shared.users.
 //
@@ -30,6 +36,10 @@ const ROLE_DUOC_XEM: string[] = [];
 // RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" và nạp file Excel chỉ admin).
 // Giải trình: thêm role vào luu_giai_trinh để giới hạn người được ghi (chưa khai = mọi tài khoản active).
 const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["admin"] };
+// Role chỉ xem BU mình phụ trách.
+const ROLE_THEO_BU = new Set(["product_manager"]);
+// RPC trả dòng có cột bu: lọc theo BU được xem.
+const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh"]);
 const TOKEN_TTL_SEC = 2 * 60 * 60;
 
 const ALLOWED_ORIGINS = ["https://vietmedical-vmed.github.io"];
@@ -87,9 +97,27 @@ Deno.serve(async (req) => {
     }
     const args = body.args && typeof body.args === "object" ? { ...body.args as Record<string, unknown> } : {};
     if (RPC_GHI.has(fn)) args.p_nguoi = user.ho_va_ten || user.username;
+    const buXem = await buDuocXem(db, user);
+
+    if (buXem && fn === "luu_giai_trinh") {
+      const ma = Array.isArray(args.p_ma_bravo) ? (args.p_ma_bravo as unknown[]).map(String) : [];
+      const cuaMa = await buCuaMa(db, String(args.p_cycledate ?? ""), ma);
+      if (ma.some((m) => !buXem.has(chuan(cuaMa.get(m))))) {
+        throw new HttpError(403, "no_permission", "Có mã hàng không thuộc BU bạn phụ trách");
+      }
+    }
+
     const { data, error } = await db.schema("app_inventory").rpc(fn, args);
     if (error) throw new HttpError(400, "rpc_error", error.message);
-    return json({ ok: true, data });
+    if (!buXem || !Array.isArray(data)) return json({ ok: true, data });
+
+    let rows = data as Record<string, unknown>[];
+    if (RPC_LOC_BU.has(fn)) rows = rows.filter((r) => buXem.has(chuan(r.bu)));
+    else if (fn === "ds_giai_trinh" && rows.length) {
+      const cuaMa = await buCuaMa(db, String(args.p_cycledate ?? ""), [...new Set(rows.map((r) => String(r.ma_bravo)))]);
+      rows = rows.filter((r) => buXem.has(chuan(cuaMa.get(String(r.ma_bravo)))));
+    }
+    return json({ ok: true, data: rows });
   } catch (e) {
     if (e instanceof HttpError) return json({ ok: false, error: e.code, message: e.message }, e.status);
     console.error(e);
@@ -117,6 +145,41 @@ async function requireUser(db: SupabaseClient, token: string, secret: string): P
     throw new HttpError(403, "forbidden", "Tài khoản không có quyền xem báo cáo tồn kho");
   }
   return data as User;
+}
+
+// ---------- Phạm vi BU ----------
+const chuan = (s: unknown) => String(s ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+const tach = (s: unknown) => String(s ?? "").split(/[,;]/).map(chuan).filter(Boolean);
+
+// null = xem mọi BU. product_manager: tập BU (tên báo cáo tồn kho, đã chuẩn hoá) gồm
+//  - users.bu: mã BU dùng chung (chcs / thnk / cttm) đổi qua map_bu, hoặc ghi thẳng tên báo cáo (CTCH...);
+//    có "all" = mọi BU;
+//  - BU của các nhóm ở users.scope (tên danh mục chung hoặc tên báo cáo, đổi qua map_nhom).
+// Nhờ vậy PM thấy đủ nhóm SP của BU kể cả nhóm không ghi trong scope (vd Máy chính, Others-NSCT).
+async function buDuocXem(db: SupabaseClient, user: User): Promise<Set<string> | null> {
+  if (!ROLE_THEO_BU.has(String(user.role ?? "").trim().toLowerCase())) return null;
+  const maBu = new Set(tach(user.bu));
+  if (maBu.has("all")) return null;
+  const nhom = new Set(tach(user.scope));
+  const [mb, mn] = await Promise.all([
+    db.schema("app_inventory").from("map_bu").select("bu, bu_code"),
+    db.schema("app_inventory").from("map_nhom").select("bu, nhom_sp, nhom_san_pham"),
+  ]);
+  if (mb.error) throw mb.error;
+  if (mn.error) throw mn.error;
+  const out = new Set<string>();
+  for (const r of mb.data ?? []) if (maBu.has(chuan(r.bu_code)) || maBu.has(chuan(r.bu))) out.add(chuan(r.bu));
+  for (const r of mn.data ?? []) if (nhom.has(chuan(r.nhom_san_pham)) || nhom.has(chuan(r.nhom_sp))) out.add(chuan(r.bu));
+  return out;
+}
+
+// Mã Bravo → BU theo master hiệu lực tại ngày snapshot.
+async function buCuaMa(db: SupabaseClient, cycledate: string, ma: string[]): Promise<Map<string, string>> {
+  if (!ma.length) return new Map();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cycledate)) throw new HttpError(400, "bad_args", "Thiếu ngày snapshot");
+  const { data, error } = await db.schema("app_inventory").rpc("nhom_cua_ma", { p_cycledate: cycledate, p_ma_bravo: ma });
+  if (error) throw new HttpError(400, "rpc_error", error.message);
+  return new Map((data ?? []).map((r: { ma_bravo: string; bu: string }) => [r.ma_bravo, r.bu]));
 }
 
 // Token chuẩn chung: base64url(JSON payload).base64url(hmacSHA256(payload, TOKEN_SECRET))
