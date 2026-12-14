@@ -6,7 +6,24 @@ import { taiCsv } from '../lib/exportExcel'
 const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
 const COT = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Nhóm SP', 'Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển', 'Trạng thái']
 
-const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
+/** Gộp các dòng giống hệt nhau trừ số lượng (và giá trị = SL × đơn giá): cộng SL, giá trị. */
+function gopDong(rows) {
+  const map = new Map()
+  for (const r of rows) {
+    const { so_luong, gia_tri, ...khac } = r
+    const k = JSON.stringify(khac)
+    const cu = map.get(k)
+    if (cu) {
+      cu.so_luong = Number(cu.so_luong || 0) + Number(so_luong || 0)
+      cu.gia_tri = Number(cu.gia_tri || 0) + Number(gia_tri || 0)
+    } else {
+      map.set(k, { ...r })
+    }
+  }
+  return [...map.values()]
+}
+
+const fmtLuc =(s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
 function CheckBox({ checked, indeterminate = false, onChange, label }) {
   const ref = useRef(null)
@@ -155,6 +172,8 @@ function GiaiTrinhModal({ ma, giaTriCu, thangCu, coCu, nhom, onClose, onLuu }) {
 
 export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n) => n, onClose }) {
   const [rows, setRows] = useState(null)
+  // RPC trả tối đa 5.000 dòng (trước khi gộp)
+  const [catBot, setCatBot] = useState(false)
   const [err, setErr] = useState(null)
   const [q, setQ] = useState('')
   // Giải trình theo mã Bravo, chỉ cho 5 nhóm cận date / hết date / CLC
@@ -169,16 +188,17 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
     setErr(null)
     setChon(new Set())
     layChiTiet({ p_cycledate: cycledate, p_khoi: khoi, p_bu: drill.bu, p_nhom_sp: drill.nhom, p_cot: drill.cot })
-      // mã hàng A → Z; các lô cùng mã xếp liền nhau, giá trị lớn trước
-      .then((r) =>
+      // gộp dòng trùng mọi thông tin trừ SL; mã hàng A → Z, các lô cùng mã liền nhau, giá trị lớn trước
+      .then((r) => {
+        setCatBot(r.length >= 5000)
         setRows(
-          [...r].sort(
+          gopDong(r).sort(
             (a, b) =>
               (a.ma_bravo || '').localeCompare(b.ma_bravo || '', 'vi', { numeric: true }) ||
               Number(b.gia_tri || 0) - Number(a.gia_tri || 0),
           ),
-        ),
-      )
+        )
+      })
       .catch((e) => setErr(e.message))
   }, [drill, cycledate, khoi])
 
@@ -268,7 +288,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
             {rows && (
               <div className="text-xs text-ink2">
                 {fmtSo(loc.length)} dòng · <span className="num font-semibold">{fmtTr(tong)}</span> Triệu VNĐ
-                {rows.length >= 5000 && ' · hiển thị tối đa 5.000 dòng giá trị lớn nhất'}
+                {catBot &&' · hiển thị tối đa 5.000 dòng giá trị lớn nhất'}
                 {coGt && (
                   <>
                     {' · '}
