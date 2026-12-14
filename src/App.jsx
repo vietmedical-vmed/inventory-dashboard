@@ -5,7 +5,7 @@ import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
 import Login from './components/Login'
-import { CanhBaoTonDong, XuHuongBu, nhanCacKy } from './components/TrendSections'
+import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
 import { fmtNgay, kyMacDinh, layDanhSachKhoi, layDanhSachSnapshot, layDanhSachThang, taiBaoCao } from './lib/report'
 import { canhBaoTonDong, dungMoHinh } from './lib/model'
@@ -478,6 +478,7 @@ function Dashboard({ user, onDangXuat }) {
               <div className="grid gap-4 xl:grid-cols-2">
                 <CanhBaoTonDong khoiTen={view.model.khoiTen} cot={view.canhBao} nhanKy={view.nhanKy} />
                 <XuHuongBu khoiTen={view.model.khoiTen} model={view.model} periods={view.periods} nhanKy={view.nhanKy} />
+                <HeSoTonKho khoiTen={view.model.khoiTen} model={view.model} periods={view.periods} nhanKy={view.nhanKy} />
               </div>
             )}
           </>

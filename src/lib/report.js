@@ -96,6 +96,8 @@ function tuBaoCao(rows) {
   for (const raw of rows) {
     const r = dongTinh(raw)
     for (const ct of CHI_TIEU) out.push({ bu: r.bu, nhom_sp: r.nhom_sp, chi_tieu: ct, gia_tri: r[ct] })
+    // GV bán TB của kỳ (bản gần nhất <= ngày snapshot), để tính hệ số tồn kho các kỳ trước
+    if (raw.gv_ban_tb != null) out.push({ bu: r.bu, nhom_sp: r.nhom_sp, chi_tieu: 'gv_ban_tb', gia_tri: raw.gv_ban_tb })
   }
   return out
 }
@@ -197,8 +199,8 @@ export async function taiBaoCao(cycledate, khoi, snapshots) {
       const stored = daChot.filter((r) => r.ky === k)
       // Kỳ đã chốt có thể chỉ có vài chỉ tiêu (vd. chỉ tong_kd lấy từ cột "kỳ trước" của file
       // tháng sau): chỉ tiêu nào thiếu thì bổ sung từ snapshot, chỉ tiêu đã chốt giữ nguyên.
-      const thieu = stored.length ? CHI_TIEU.filter((ct) => bangKy(stored).get('', '', ct) == null) : CHI_TIEU
-      if (!thieu.length) return { ky: k, nguon: 'Đã chốt', bang: bangKy(stored) }
+      // ton_kho_ky không lưu GV bán TB: luôn lấy từ snapshot (nếu có) để tính hệ số tồn kho.
+      const thieu = [...CHI_TIEU, 'gv_ban_tb'].filter((ct) => bangKy(stored).get('', '', ct) == null)
       const han = iso(new Date(parseIso(k).getTime() - 15 * 86400000))
       const snap = snapshots.find((s) => s <= k && s >= han)
       if (!snap) return { ky: k, nguon: stored.length ? 'Đã chốt' : 'Chưa có số liệu', bang: bangKy(stored) }
@@ -206,7 +208,11 @@ export async function taiBaoCao(cycledate, khoi, snapshots) {
       const boSung = tuBaoCao(r).filter((e) => thieu.includes(e.chi_tieu))
       return {
         ky: k,
-        nguon: stored.length ? `Đã chốt, bổ sung từ snapshot ${fmtNgay(snap)}` : `Ước tính từ snapshot ${fmtNgay(snap)}`,
+        nguon: !stored.length
+          ? `Ước tính từ snapshot ${fmtNgay(snap)}`
+          : thieu.some((ct) => ct !== 'gv_ban_tb')
+            ? `Đã chốt, bổ sung từ snapshot ${fmtNgay(snap)}`
+            : 'Đã chốt',
         bang: bangKy([...stored, ...boSung]),
       }
     }),
