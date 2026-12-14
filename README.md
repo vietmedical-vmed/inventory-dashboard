@@ -30,6 +30,8 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   cập nhật do server điền từ token. Muốn giới hạn người ghi: thêm `luu_giai_trinh` vào `RPC_ROLE`.
   Nội dung giải trình và "Tháng dự kiến" (chọn tháng) đều bắt buộc; xoá bằng nút "Xoá giải trình" (cột `thang_du_kien` lưu ngày đầu tháng,
   migration `20261030000010_thang_du_kien.sql`).
+  Lô vừa cận date vừa chậm luân chuyển: giải trình của mã × kho dùng chung giữa nhóm HSD và nhóm CLC chứa
+  lô đó (theo snapshot đang xem); ghi hoặc xoá một bên thì bên kia đổi theo (migration `20261030000017_giai_trinh_lien_ket.sql`).
 - Tab **Tiến độ giải trình** (RPC `tong_hop_giai_trinh`, migration `20261030000008_tong_hop_giai_trinh.sql`):
   thẻ tiến độ theo loại hàng (cận date, hết date / hỏng, chậm luân chuyển; bấm thẻ để lọc), bảng đã/tổng mã theo
   BU / nhóm SP × loại (bấm ô mở drawer để giải trình) và danh sách mã chưa / đã giải trình, tải CSV được.
