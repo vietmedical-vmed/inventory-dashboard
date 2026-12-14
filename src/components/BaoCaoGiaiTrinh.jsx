@@ -1,0 +1,588 @@
+import { useEffect, useMemo, useState } from 'react'
+import { NHOM_GIAI_TRINH, fmtNgay, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
+import { fmtPct, fmtSo, fmtTr } from '../lib/format'
+import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
+import StackedBars from './StackedBars'
+import { AlertTriangle, ChevronRight, Download, FilterSelect, LoadingBlock, Panel, RefreshingBar, TH } from './ui'
+
+// Màn họp: gom giải trình theo nội dung (lý do), không phải bấm từng ô.
+// Giá trị: triệu VNĐ. Một lô có thể thuộc 2 loại (vd HSD dưới 6T và CLC trên 24T)
+// nên không cộng giá trị các loại thành một tổng chung.
+
+const DS_LOAI = NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => ({ ...l, nhom: n })))
+const LOAI = new Map(DS_LOAI.map((l) => [l.key, l]))
+const CHUA = '' // khoá lý do của mã chưa giải trình
+const TOP_LO = 15 // số mã hiện khi mở 1 lý do
+
+const tr = (v) => (Math.abs(v) < 0.5 ? '0' : fmtTr(v))
+const thangCua = (d) => (d ? String(d).slice(0, 7) : '')
+const fmtYm = (ym) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : '')
+
+/** Khoá gom lý do: bỏ khác biệt hoa/thường, khoảng trắng, dấu chấm cuối. */
+const khoaLyDo = (s) =>
+  s
+    ? s
+        .normalize('NFC')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/[.;,]+$/, '')
+        .toLocaleLowerCase('vi')
+    : CHUA
+
+/** Gom danh sách mã × kho thành các lý do, lớn trước; "chưa giải trình" cuối. */
+function gomLyDo(list, thangNay) {
+  const m = new Map()
+  for (const r of list) {
+    const k = khoaLyDo(r.noi_dung)
+    let g = m.get(k)
+    if (!g) {
+      g = { khoa: k, rows: [], gt: 0, ma: new Set(), kho: new Set(), thang: new Map(), nguoi: new Set(), van: new Map() }
+      m.set(k, g)
+    }
+    g.rows.push(r)
+    g.gt += r.gia_tri
+    g.ma.add(r.ma_bravo)
+    if (r.kho) g.kho.add(r.kho)
+    if (r.nguoi_cap_nhat) g.nguoi.add(r.nguoi_cap_nhat)
+    if (r.noi_dung) g.van.set(r.noi_dung.trim(), (g.van.get(r.noi_dung.trim()) || 0) + r.gia_tri)
+    const t = thangCua(r.thang_du_kien)
+    if (t) g.thang.set(t, (g.thang.get(t) || 0) + r.gia_tri)
+  }
+  return [...m.values()]
+    .map((g) => {
+      const ts = [...g.thang.keys()].sort()
+      return {
+        ...g,
+        // Câu hiển thị: cách viết chiếm nhiều giá trị nhất
+        text: [...g.van.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '',
+        rows: g.rows.sort((a, b) => b.gia_tri - a.gia_tri),
+        thangs: ts,
+        quaHan: ts.filter((t) => t < thangNay).reduce((s, t) => s + g.thang.get(t), 0),
+        khongNgay: g.rows.filter((r) => r.noi_dung && !r.thang_du_kien).reduce((s, r) => s + r.gia_tri, 0),
+      }
+    })
+    .sort((a, b) => (a.khoa === CHUA) - (b.khoa === CHUA) || b.gt - a.gt)
+}
+
+const tong = (list) => list.reduce((s, r) => s + r.gia_tri, 0)
+const tongDa = (list) => list.reduce((s, r) => s + (r.noi_dung ? r.gia_tri : 0), 0)
+
+/** Thẻ KPI của 1 loại: giá trị, % đã giải trình, phần chưa giải trình. */
+function TheLoai({ l, list, chon, onClick }) {
+  const t = tong(list)
+  const da = tongDa(list)
+  const chua = t - da
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={chon}
+      className={`rounded-xl border bg-white p-3 text-left transition-colors ${chon ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-300'}`}
+    >
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] tracking-wide text-slate-400">
+        <span className="h-2 w-2 rounded-sm" style={{ background: l.nhom.color }} aria-hidden />
+        {l.label}
+      </div>
+      <div className="num text-[20px] font-bold text-slate-800">
+        {tr(t)} <span className="text-[12px] font-semibold text-slate-400">tr</span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-red-100">
+        <div className="h-full rounded-full" style={{ width: `${t ? (da / t) * 100 : 0}%`, background: 'var(--good)' }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[11px]">
+        <span className="text-emerald-700">Đã GT {t ? fmtPct(da / t) : '–'}</span>
+        {chua >= 0.5 ? <span className="num text-red-600">chưa {tr(chua)} tr</span> : <span className="text-emerald-700">Xong</span>}
+      </div>
+    </button>
+  )
+}
+
+/** Bảng lý do của 1 khối (1 loại × 1 BU), bấm dòng để mở danh sách mã. */
+function BangLyDo({ list, thangNay, mo, onMo, ten, onDrill, loaiKey }) {
+  const ds = useMemo(() => gomLyDo(list, thangNay), [list, thangNay])
+  const t = tong(list)
+  const da = tongDa(list)
+  // Số lý do lớn nhất cộng lại >= 80% giá trị đã giải trình
+  const coLyDo = ds.filter((g) => g.khoa !== CHUA)
+  let acc = 0
+  let n80 = 0
+  for (const g of coLyDo) {
+    if (acc >= 0.8 * da) break
+    acc += g.gt
+    n80++
+  }
+  return (
+    <>
+      {coLyDo.length >= 3 && da > 0 && (
+        <div className="px-4 pb-1 pt-2 text-[11px] text-slate-500">
+          {n80}/{coLyDo.length} lý do lớn nhất chiếm {fmtPct(acc / da)} giá trị đã giải trình.
+        </div>
+      )}
+      <table className="min-w-full text-[12px]">
+        <thead className="bg-slate-50">
+          <tr>
+            <th className={`${TH} w-full text-left`}>Lý do</th>
+            <th className={`${TH} whitespace-nowrap text-right`}>Mã</th>
+            <th className={`${TH} whitespace-nowrap text-right`}>Kho</th>
+            <th className={`${TH} whitespace-nowrap text-right`}>Giá trị (Tr)</th>
+            <th className={`${TH} whitespace-nowrap text-right`}>Tỷ trọng</th>
+            <th className={`${TH} whitespace-nowrap text-left`}>Dự kiến xử lý</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ds.map((g) => {
+            const k = `${loaiKey}|${g.khoa}`
+            const dangMo = mo.has(k)
+            const chua = g.khoa === CHUA
+            return (
+              <FragmentLyDo
+                key={g.khoa}
+                g={g}
+                t={t}
+                chua={chua}
+                dangMo={dangMo}
+                onMo={() => onMo(k)}
+                ten={ten}
+                onDrill={onDrill}
+                thangNay={thangNay}
+              />
+            )
+          })}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
+  const duKien = g.thangs.length === 0 ? '' : g.thangs.length === 1 ? fmtYm(g.thangs[0]) : `${fmtYm(g.thangs[0])} – ${fmtYm(g.thangs.at(-1))}`
+  return (
+    <>
+      <tr onClick={onMo} className={`cursor-pointer border-t border-slate-100 align-top hover:bg-blue-50 ${chua ? 'bg-red-50/60' : ''}`}>
+        <td className="px-3 py-1.5">
+          <span className="flex items-start gap-1.5">
+            <ChevronRight size={13} className={`mt-0.5 shrink-0 text-slate-400 transition-transform ${dangMo ? 'rotate-90' : ''}`} />
+            {chua ? (
+              <span className="font-semibold text-red-600">Chưa giải trình</span>
+            ) : (
+              <span className="whitespace-pre-wrap text-slate-800">{g.text}</span>
+            )}
+          </span>
+          {!chua && g.nguoi.size > 0 && <div className="pl-5 text-[10px] text-slate-400">{[...g.nguoi].join(', ')}</div>}
+        </td>
+        <td className="num px-3 py-1.5 text-right">{fmtSo(g.ma.size)}</td>
+        <td className="num px-3 py-1.5 text-right">{fmtSo(g.kho.size)}</td>
+        <td className={`num px-3 py-1.5 text-right font-semibold ${chua ? 'text-red-600' : 'text-slate-800'}`}>{tr(g.gt)}</td>
+        <td className="px-3 py-1.5">
+          <div className="flex items-center justify-end gap-1.5">
+            <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full" style={{ width: `${t ? (g.gt / t) * 100 : 0}%`, background: chua ? 'var(--bad)' : 'var(--s1)' }} />
+            </div>
+            <span className="num w-11 text-right text-slate-600">{t ? fmtPct(g.gt / t) : ''}</span>
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-3 py-1.5">
+          {duKien && <span className="text-blue-700">{duKien}</span>}
+          {g.quaHan >= 0.5 && (
+            <div className="flex items-center gap-1 text-[11px] text-red-600" title="Tháng dự kiến đã qua mà hàng vẫn còn tồn">
+              <AlertTriangle size={11} /> quá hạn {tr(g.quaHan)} tr
+            </div>
+          )}
+          {!chua && g.khongNgay >= 0.5 && <div className="text-[11px] text-amber-700">chưa có ngày: {tr(g.khongNgay)} tr</div>}
+        </td>
+      </tr>
+      {dangMo && (
+        <tr>
+          <td colSpan={6} className="border-t border-slate-100 bg-slate-50/70 px-3 py-2">
+            <table className="min-w-full text-[11.5px]">
+              <thead>
+                <tr className="text-left text-[10.5px] uppercase tracking-wide text-slate-400">
+                  <th className="px-2 py-1 font-semibold">Mã hàng</th>
+                  <th className="px-2 py-1 font-semibold">Mã NCC</th>
+                  <th className="px-2 py-1 font-semibold">Tên mặt hàng</th>
+                  <th className="px-2 py-1 font-semibold">Nhóm SP</th>
+                  <th className="px-2 py-1 font-semibold">Kho</th>
+                  <th className="px-2 py-1 text-right font-semibold">SL</th>
+                  <th className="px-2 py-1 text-right font-semibold">Giá trị (Tr)</th>
+                  <th className="px-2 py-1 font-semibold">Dự kiến</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.rows.slice(0, TOP_LO).map((r) => (
+                  <tr
+                    key={`${r.ma_bravo}|${r.kho}|${r.nhom_sp}`}
+                    onClick={() => onDrill(r)}
+                    title="Bấm để xem lô và sửa giải trình"
+                    className="cursor-pointer border-t border-slate-200/70 hover:bg-white"
+                  >
+                    <td className="whitespace-nowrap px-2 py-1 font-mono">{r.ma_bravo}</td>
+                    <td className="whitespace-nowrap px-2 py-1 font-mono text-slate-500">{r.ma_ncc}</td>
+                    <td className="min-w-[200px] px-2 py-1">{r.ten_mat_hang}</td>
+                    <td className="px-2 py-1 text-slate-500">{ten.nhom(r.bu, r.nhom_sp)}</td>
+                    <td className="whitespace-nowrap px-2 py-1">{r.kho}</td>
+                    <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
+                    <td className="num px-2 py-1 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
+                    <td className={`whitespace-nowrap px-2 py-1 ${thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay ? 'text-red-600' : 'text-blue-700'}`}>
+                      {fmtThang(r.thang_du_kien)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {g.rows.length > TOP_LO && (
+              <div className="px-2 pt-1 text-[11px] text-slate-400">
+                Hiện {TOP_LO}/{fmtSo(g.rows.length)} mã × kho giá trị lớn nhất — xuất Excel để xem hết.
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
+
+const CACH_XEM = [
+  { value: 'loai', label: 'Loại hàng → BU' },
+  { value: 'bu', label: 'BU → Loại hàng' },
+]
+
+export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDrill }) {
+  const [rows, setRows] = useState(null)
+  const [err, setErr] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [loai, setLoai] = useState('all')
+  const [bu, setBu] = useState('all')
+  const [cach, setCach] = useState('loai')
+  const [mo, setMo] = useState(() => new Set())
+  const [toanManHinh, setToanManHinh] = useState(false)
+  const [dangXuat, setDangXuat] = useState(false)
+
+  useEffect(() => {
+    let huy = false
+    setLoading(true)
+    setErr(null)
+    layTongHopGiaiTrinh(cycledate, khoi)
+      .then((r) => !huy && setRows(r))
+      .catch((e) => !huy && setErr(e.message))
+      .finally(() => !huy && setLoading(false))
+    return () => {
+      huy = true
+    }
+  }, [cycledate, khoi, phienBan])
+
+  const ten = useMemo(() => {
+    const b = new Map(model.bus.map((g, i) => [g.bu, { ten: g.ten, i }]))
+    const n = new Map(model.bus.flatMap((g) => g.nhom.map((r) => [`${g.bu}|${r.nhom_sp}`, r.ten])))
+    return {
+      bu: (x) => b.get(x)?.ten || x,
+      nhom: (x, y) => n.get(`${x}|${y}`) || y,
+      thuTu: (x) => b.get(x)?.i ?? 999,
+    }
+  }, [model])
+
+  // Tháng của snapshot: dự kiến xử lý trước tháng này mà hàng còn tồn = quá hạn
+  const thangNay = thangCua(cycledate)
+  const dsBu = useMemo(
+    () => [...new Set((rows || []).map((r) => r.bu))].sort((a, b) => ten.thuTu(a) - ten.thuTu(b) || a.localeCompare(b, 'vi')),
+    [rows, ten],
+  )
+  const theoBu = useMemo(() => (rows || []).filter((r) => bu === 'all' || r.bu === bu), [rows, bu])
+  const loaiHien = useMemo(() => (loai === 'all' ? DS_LOAI : DS_LOAI.filter((l) => l.key === loai)), [loai])
+  const loc = useMemo(() => theoBu.filter((r) => loai === 'all' || r.loai === loai), [theoBu, loai])
+
+  // Khối hiển thị: [{ key, title, sub, color, con: [{ key, title, list }] }]
+  const khoi2 = useMemo(() => {
+    const nhomTheo = (list, f) => {
+      const m = new Map()
+      for (const r of list) {
+        const k = f(r)
+        if (!m.has(k)) m.set(k, [])
+        m.get(k).push(r)
+      }
+      return m
+    }
+    if (cach === 'loai') {
+      const m = nhomTheo(loc, (r) => r.loai)
+      return loaiHien
+        .filter((l) => m.has(l.key))
+        .map((l) => {
+          const list = m.get(l.key)
+          const b = nhomTheo(list, (r) => r.bu)
+          return {
+            key: l.key,
+            title: l.label,
+            color: l.nhom.color,
+            list,
+            con: [...b.entries()]
+              .sort((x, y) => tong(y[1]) - tong(x[1]))
+              .map(([k, v]) => ({ key: `${l.key}|${k}`, title: ten.bu(k), list: v })),
+          }
+        })
+    }
+    const m = nhomTheo(loc, (r) => r.bu)
+    return [...m.entries()]
+      .sort((x, y) => ten.thuTu(x[0]) - ten.thuTu(y[0]))
+      .map(([k, list]) => {
+        const l = nhomTheo(list, (r) => r.loai)
+        return {
+          key: k,
+          title: ten.bu(k),
+          list,
+          con: loaiHien.filter((x) => l.has(x.key)).map((x) => ({ key: `${k}|${x.key}`, title: x.label, color: x.nhom.color, list: l.get(x.key) })),
+        }
+      })
+  }, [loc, cach, loaiHien, ten])
+
+  // Kế hoạch xử lý theo tháng dự kiến (chỉ mã đã giải trình)
+  const keHoach = useMemo(() => {
+    const cot = new Map()
+    const cong = (k, r) => {
+      if (!cot.has(k)) cot.set(k, Object.fromEntries(NHOM_GIAI_TRINH.map((n) => [n.key, 0])))
+      cot.get(k)[LOAI.get(r.loai).nhom.key] += r.gia_tri
+    }
+    for (const r of loc) {
+      if (!r.noi_dung) continue
+      const t = thangCua(r.thang_du_kien)
+      cong(!t ? 'z_khong' : t < thangNay ? 'a_qua' : t, r)
+    }
+    const keys = [...cot.keys()].sort()
+    const nhan = (k) => (k === 'a_qua' ? 'Quá hạn' : k === 'z_khong' ? 'Chưa có ngày' : fmtYm(k))
+    return {
+      categories: keys.map(nhan),
+      series: NHOM_GIAI_TRINH.map((n) => ({ key: n.key, label: n.label, color: n.color, values: keys.map((k) => cot.get(k)[n.key]) })),
+      co: keys.length > 0,
+    }
+  }, [loc, thangNay])
+
+  // Điểm cần chú ý: chưa giải trình lớn nhất, quá hạn dự kiến lớn nhất
+  const chuY = useMemo(
+    () => ({
+      chua: loc.filter((r) => !r.noi_dung).sort((a, b) => b.gia_tri - a.gia_tri).slice(0, 10),
+      qua: loc
+        .filter((r) => r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)
+        .sort((a, b) => b.gia_tri - a.gia_tri)
+        .slice(0, 10),
+    }),
+    [loc, thangNay],
+  )
+
+  const batMo = (k) =>
+    setMo((cur) => {
+      const n = new Set(cur)
+      n.has(k) ? n.delete(k) : n.add(k)
+      return n
+    })
+
+  const drill = (r) =>
+    onDrill({
+      bu: r.bu,
+      nhom: r.nhom_sp,
+      buTen: ten.bu(r.bu),
+      nhomTen: ten.nhom(r.bu, r.nhom_sp),
+      cot: r.loai,
+      label: LOAI.get(r.loai)?.label,
+      tim: r.ma_bravo,
+    })
+
+  // ←/→ chuyển BU như chuyển slide
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      if (document.querySelector('[data-drawer]')) return
+      const ds = ['all', ...dsBu]
+      const i = ds.indexOf(bu)
+      const j = (i + (e.key === 'ArrowRight' ? 1 : -1) + ds.length) % ds.length
+      setBu(ds[j])
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [bu, dsBu])
+
+  // Toàn màn hình cả trang (không chỉ khung này) để drawer chi tiết lô vẫn hiện được
+  useEffect(() => {
+    const f = () => setToanManHinh(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', f)
+    return () => document.removeEventListener('fullscreenchange', f)
+  }, [])
+  const batToanManHinh = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
+
+  const xuat = async () => {
+    setDangXuat(true)
+    try {
+      await xuatBaoCaoGiaiTrinh({
+        khoi: khoi2.map((k) => ({ ...k, con: k.con.map((c) => ({ ...c, lyDo: gomLyDo(c.list, thangNay) })) })),
+        cach,
+        rows: loc,
+        ten,
+        tenLoai: (x) => LOAI.get(x)?.label || x,
+        cycledate,
+        khoiTen: khoi,
+        buTen: bu === 'all' ? '' : ten.bu(bu),
+        thangNay,
+      })
+    } finally {
+      setDangXuat(false)
+    }
+  }
+
+  if (err && !rows) return <LoadingBlock error={err} />
+  if (!rows) return <LoadingBlock />
+
+  const daLoc = tongDa(loc)
+  const tongLoc = tong(loc)
+
+  return (
+    <div className="space-y-4">
+      {loading && <RefreshingBar />}
+      {err && <div className="text-[12px] text-red-600">Không tải lại được: {err}</div>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="mr-auto">
+          <div className="text-[15px] font-bold text-slate-900">
+            Báo cáo giải trình tồn kho {bu !== 'all' ? `· ${ten.bu(bu)}` : ''}
+          </div>
+          <div className="text-[11px] text-slate-500">
+            Số liệu {fmtNgay(cycledate)} · đơn vị triệu VNĐ · giải trình gom theo nội dung · ←/→ chuyển BU
+          </div>
+        </div>
+        <FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />
+        <FilterSelect
+          label="BU"
+          value={bu}
+          options={[{ value: 'all', label: 'Tất cả' }, ...dsBu.map((b) => ({ value: b, label: ten.bu(b) }))]}
+          onChange={setBu}
+        />
+        <button
+          type="button"
+          onClick={() => setMo(new Set())}
+          disabled={!mo.size}
+          className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+        >
+          Thu gọn hết
+        </button>
+        <button
+          type="button"
+          onClick={batToanManHinh}
+          className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50"
+        >
+          {toanManHinh ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+        </button>
+        <button
+          type="button"
+          disabled={!loc.length || dangXuat}
+          onClick={xuat}
+          className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+        >
+          <Download size={13} /> {dangXuat ? 'Đang xuất…' : 'Excel'}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {DS_LOAI.map((l) => (
+          <TheLoai
+            key={l.key}
+            l={l}
+            list={theoBu.filter((r) => r.loai === l.key)}
+            chon={loai === l.key}
+            onClick={() => setLoai((cur) => (cur === l.key ? 'all' : l.key))}
+          />
+        ))}
+      </div>
+      <div className="-mt-2 text-[11px] text-slate-400">
+        Bấm thẻ để chỉ xem 1 loại. Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel
+          title="Kế hoạch xử lý theo tháng dự kiến"
+          subtitle={`Giá trị đã giải trình ${tr(daLoc)}/${tr(tongLoc)} tr theo tháng dự kiến${loai === 'all' ? ' · cộng các loại nên có thể tính trùng lô' : ''}`}
+        >
+          <div className="px-4 py-3">
+            {keHoach.co ? (
+              <StackedBars categories={keHoach.categories} series={keHoach.series} height={220} />
+            ) : (
+              <div className="py-8 text-center text-[12px] text-slate-400">Chưa có giải trình nào.</div>
+            )}
+          </div>
+        </Panel>
+        <Panel title="Cần chú ý" subtitle="Mã × kho giá trị lớn nhất chưa giải trình, và đã quá tháng dự kiến xử lý">
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            {[
+              { k: 'chua', title: 'Chưa giải trình', list: chuY.chua, mau: 'text-red-600' },
+              { k: 'qua', title: 'Quá tháng dự kiến', list: chuY.qua, mau: 'text-amber-700' },
+            ].map((x) => (
+              <div key={x.k} className="px-4 py-2">
+                <div className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${x.mau}`}>{x.title}</div>
+                {x.list.length === 0 && <div className="py-3 text-[12px] text-slate-400">Không có.</div>}
+                {x.list.map((r) => (
+                  <div
+                    key={`${r.loai}|${r.ma_bravo}|${r.kho}`}
+                    onClick={() => drill(r)}
+                    title={`${r.ten_mat_hang} · ${LOAI.get(r.loai)?.label} · ${ten.bu(r.bu)}${r.noi_dung ? `\n${r.noi_dung}` : ''}`}
+                    className="flex cursor-pointer items-baseline justify-between gap-2 border-t border-slate-100 py-1 text-[12px] hover:bg-blue-50"
+                  >
+                    <span className="min-w-0 truncate">
+                      <span className="font-mono">{r.ma_bravo}</span>
+                      <span className="text-slate-400"> · {r.kho}</span>
+                      <span className="text-slate-500"> · {r.ten_mat_hang}</span>
+                    </span>
+                    <span className="num shrink-0 font-semibold">
+                      {tr(r.gia_tri)}
+                      {x.k === 'qua' && <span className="ml-1 font-normal text-red-600">{fmtThang(r.thang_du_kien)}</span>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      {khoi2.length === 0 && <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>}
+      {khoi2.map((k) => {
+        const t = tong(k.list)
+        const da = tongDa(k.list)
+        return (
+          <Panel
+            key={k.key}
+            title={
+              <span className="flex items-center gap-1.5">
+                {k.color && <span className="h-2.5 w-2.5 rounded-sm" style={{ background: k.color }} aria-hidden />}
+                {k.title}
+              </span>
+            }
+            subtitle={
+              cach === 'loai'
+                ? `${tr(t)} triệu VNĐ · đã giải trình ${t ? fmtPct(da / t) : '–'} · ${fmtSo(k.con.length)} BU`
+                : k.con.map((c) => `${c.title} ${tr(tong(c.list))} tr`).join(' · ')
+            }
+          >
+            {k.con.map((c) => {
+              const ct = tong(c.list)
+              const cda = tongDa(c.list)
+              return (
+                <div key={c.key} className="border-t border-slate-100 first:border-t-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 bg-slate-50/60 px-4 py-2">
+                    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
+                      {c.color && <span className="h-2 w-2 rounded-sm" style={{ background: c.color }} aria-hidden />}
+                      {c.title}
+                    </span>
+                    <span className="num text-[12px] text-slate-600">
+                      <span className="font-semibold text-slate-800">{tr(ct)} tr</span> · đã GT {ct ? fmtPct(cda / ct) : '–'}
+                      {ct - cda >= 0.5 && <span className="text-red-600"> · chưa {tr(ct - cda)} tr</span>}
+                    </span>
+                  </div>
+                  <BangLyDo list={c.list} thangNay={thangNay} mo={mo} onMo={batMo} ten={ten} onDrill={drill} loaiKey={c.key} />
+                </div>
+              )
+            })}
+          </Panel>
+        )
+      })}
+    </div>
+  )
+}

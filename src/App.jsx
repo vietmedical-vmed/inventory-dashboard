@@ -4,6 +4,7 @@ import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import GiaiTrinhTongHop from './components/GiaiTrinhTongHop'
+import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
 import Login from './components/Login'
 import { CanhBaoTonDong, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
@@ -33,6 +34,7 @@ const tenKhoi = (s) => s.toLocaleLowerCase('vi').replace(/(^|\s)(\S)/g, (_, a, b
 const TABS = [
   { key: 'excel', label: 'Tổng quan', sub: 'Tồn kho hàng đang kinh doanh theo BU / nhóm SP, bố cục như file báo cáo Excel' },
   { key: 'so_sanh', label: 'Xu hướng tồn kho', sub: 'Tổng tồn kho hàng đang KD qua các kỳ' },
+  { key: 'bao_cao_gt', label: 'Báo cáo giải trình', sub: 'Giải trình gom theo lý do, kế hoạch xử lý theo tháng — dùng khi họp' },
   { key: 'giai_trinh', label: 'Tiến độ giải trình', sub: 'Mã × kho cần giải trình theo loại hàng: cận date, hết date / hỏng, chậm luân chuyển' },
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
@@ -315,6 +317,8 @@ function Dashboard({ user, onDangXuat }) {
 
             {tab === 'kiem_tra' ? (
               <DataCheck cycledate={cycledate} khoi={khoi} onDaNap={() => setNonce((n) => n + 1)} />
+            ) : tab === 'bao_cao_gt' ? (
+              <BaoCaoGiaiTrinh cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
             ) : tab === 'giai_trinh' ? (
               <GiaiTrinhTongHop cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
             ) : tab === 'excel' ? (

@@ -135,3 +135,114 @@ export async function xuatExcel({ model, cycledate, khoi, canhBao, nhanKy }) {
     `BaoCao_TonKho_${khoi.replace(/\s+/g, '')}_${d}_${m}_${y}.xlsx`,
   )
 }
+
+/**
+ * Xuất màn "Báo cáo giải trình": sheet Ly_do (gom theo nội dung, cùng thứ tự màn hình)
+ * và sheet Chi_tiet (mỗi dòng 1 mã × kho × loại).
+ */
+export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, ten, tenLoai, cycledate, khoiTen, buTen, thangNay }) {
+  const ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  const vien = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }
+  const thang = (d) => (d ? `${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : '')
+  const tieuDe = (ws, n, dong2) => {
+    ws.mergeCells(1, 1, 1, n)
+    ws.getCell(1, 1).value = `BÁO CÁO GIẢI TRÌNH TỒN KHO - KHỐI ${khoiTen}${buTen ? ` - ${buTen}` : ''} (tại ${fmtNgay(cycledate)})`
+    ws.getCell(1, 1).font = { bold: true, size: 14 }
+    ws.mergeCells(2, 1, 2, n)
+    ws.getCell(2, 1).value = dong2
+    ws.getCell(2, 1).font = { italic: true, color: { argb: 'FF595959' } }
+  }
+  const dauBang = (row) =>
+    row.eachCell((cell) => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XANH } }
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+      cell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }
+      cell.border = vien
+    })
+
+  // ---------- Lý do ----------
+  const ws = wb.addWorksheet('Ly_do', { views: [{ state: 'frozen', ySplit: 4 }] })
+  const cot = ['Lý do', 'Số mã', 'Số kho', 'Giá trị (Tr)', 'Tỷ trọng', 'Dự kiến xử lý', 'Quá hạn dự kiến (Tr)', 'Người giải trình']
+  tieuDe(ws, cot.length, 'Đơn vị: Triệu VNĐ. Giải trình gom theo nội dung. Không cộng các loại với nhau: một lô có thể thuộc nhiều loại.')
+  ws.getRow(4).values = cot
+  dauBang(ws.getRow(4))
+  let r = 5
+  const tong = (list) => list.reduce((s, x) => s + x.gia_tri, 0)
+  for (const k of khoi) {
+    const row = ws.getRow(r++)
+    row.values = [k.title.toUpperCase(), '', '', cach === 'loai' ? tong(k.list) : null]
+    ws.mergeCells(r - 1, 1, r - 1, 3)
+    row.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    row.eachCell({ includeEmpty: true }, (cell, c) => {
+      if (c > cot.length) return
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XANH2 } }
+      if (c === 4) cell.numFmt = '#,##0'
+    })
+    for (const c of k.con) {
+      const t = tong(c.list)
+      const da = c.list.reduce((s, x) => s + (x.noi_dung ? x.gia_tri : 0), 0)
+      const sub = ws.getRow(r++)
+      sub.values = [`${c.title} (đã giải trình ${t ? Math.round((da / t) * 1000) / 10 : 0}%)`, '', '', t]
+      sub.font = { bold: true }
+      sub.eachCell({ includeEmpty: true }, (cell, i) => {
+        if (i > cot.length) return
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NEN } }
+        cell.border = vien
+        if (i === 4) cell.numFmt = '#,##0'
+      })
+      for (const g of c.lyDo) {
+        const chua = !g.khoa
+        const dk = g.thangs.length === 0 ? '' : g.thangs.length === 1 ? thang(`${g.thangs[0]}-01`) : `${thang(`${g.thangs[0]}-01`)} - ${thang(`${g.thangs.at(-1)}-01`)}`
+        const x = ws.getRow(r++)
+        x.values = [chua ? 'Chưa giải trình' : g.text, g.ma.size, g.kho.size, g.gt, t ? g.gt / t : null, dk, g.quaHan || null, [...g.nguoi].join(', ')]
+        x.eachCell({ includeEmpty: true }, (cell, i) => {
+          if (i > cot.length) return
+          cell.border = vien
+          cell.alignment = { vertical: 'top', wrapText: i === 1 || i === 8 }
+          if (i === 4 || i === 7) cell.numFmt = '#,##0'
+          if (i === 5) cell.numFmt = '0.0%'
+        })
+        if (chua) x.getCell(1).font = { bold: true, color: { argb: 'FFE41E3F' } }
+        if (g.quaHan) x.getCell(7).font = { color: { argb: 'FFE41E3F' } }
+      }
+    }
+    r++
+  }
+  ws.getColumn(1).width = 70
+  for (const [c, w] of [[2, 8], [3, 8], [4, 14], [5, 10], [6, 18], [7, 14], [8, 24]]) ws.getColumn(c).width = w
+
+  // ---------- Chi tiết ----------
+  const ct = wb.addWorksheet('Chi_tiet', { views: [{ state: 'frozen', ySplit: 4 }] })
+  const cot2 = ['Loại', 'BU', 'Nhóm SP', 'Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Kho', 'SL', 'Số lô', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Quá hạn', 'Người giải trình', 'Lúc giải trình']
+  tieuDe(ct, cot2.length, 'Mỗi dòng 1 mã × kho trong 1 loại. Đơn vị: Triệu VNĐ.')
+  ct.getRow(4).values = cot2
+  dauBang(ct.getRow(4))
+  const ds = [...rows].sort(
+    (a, b) => tenLoai(a.loai).localeCompare(tenLoai(b.loai), 'vi') || ten.thuTu(a.bu) - ten.thuTu(b.bu) || b.gia_tri - a.gia_tri,
+  )
+  r = 5
+  for (const x of ds) {
+    const t = x.thang_du_kien ? String(x.thang_du_kien).slice(0, 7) : ''
+    const row = ct.getRow(r++)
+    row.values = [
+      tenLoai(x.loai), ten.bu(x.bu), ten.nhom(x.bu, x.nhom_sp), x.ma_bravo, x.ma_ncc || '', x.ten_mat_hang, x.kho, x.so_luong, x.so_lo,
+      x.gia_tri, x.noi_dung || 'Chưa giải trình', thang(x.thang_du_kien), t && t < thangNay ? 'Quá hạn' : '', x.nguoi_cap_nhat || '',
+      x.cap_nhat_luc ? new Date(x.cap_nhat_luc) : null,
+    ]
+    row.getCell(8).numFmt = '#,##0'
+    row.getCell(10).numFmt = '#,##0.00'
+    row.getCell(15).numFmt = 'dd/mm/yyyy hh:mm'
+    if (!x.noi_dung) row.getCell(11).font = { color: { argb: 'FFE41E3F' } }
+  }
+  ct.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: cot2.length } }
+  for (const [c, w] of [[1, 16], [2, 18], [3, 22], [4, 14], [5, 14], [6, 40], [7, 12], [8, 10], [9, 8], [10, 12], [11, 60], [12, 12], [13, 10], [14, 20], [15, 16]])
+    ct.getColumn(c).width = w
+
+  const buf = await wb.xlsx.writeBuffer()
+  const [y, m, d] = cycledate.split('-')
+  taiFile(
+    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    `GiaiTrinh_TonKho_${khoiTen.replace(/\s+/g, '')}_${d}_${m}_${y}.xlsx`,
+  )
+}

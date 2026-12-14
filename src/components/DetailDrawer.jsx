@@ -211,7 +211,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   // RPC trả tối đa 5.000 dòng (trước khi gộp)
   const [catBot, setCatBot] = useState(false)
   const [err, setErr] = useState(null)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(drill.tim || '')
   // Giải trình theo mã Bravo, chỉ cho 5 nhóm cận date / hết date / CLC
   const coGt = LOAI_GIAI_TRINH.has(drill.cot)
   const [gt, setGt] = useState(() => new Map())
@@ -223,6 +223,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     setRows(null)
     setErr(null)
     setChon(new Set())
+    setQ(drill.tim || '')
     layChiTiet({ p_cycledate: cycledate, p_khoi: khoi, p_bu: drill.bu, p_nhom_sp: drill.nhom, p_cot: drill.cot })
       // RPC đã gộp dòng (migration 0014); mã hàng A → Z, các lô cùng mã liền nhau, giá trị lớn trước
       .then((r) => {
@@ -333,7 +334,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+    <div data-drawer className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
       <div className="flex h-full w-full max-w-[min(1800px,96vw)] flex-col bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div>
