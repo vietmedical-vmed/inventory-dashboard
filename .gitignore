@@ -4,3 +4,6 @@ dist
 out/
 supabase/.temp
 __pycache__
+
+# Tài liệu hướng dẫn người dùng (docx, ảnh, video) - không đưa vào repo
+tai-lieu/
