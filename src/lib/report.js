@@ -111,6 +111,8 @@ export const layDanhSachSnapshot = async () => (await rpc('ds_snapshot')).map((r
 export const layDanhSachKhoi = async () => (await rpc('ds_khoi')).map((r) => r.khoi)
 export const layChiTiet = (args) => rpc('chi_tiet', args)
 export const layKiemTra = (cycledate, khoi) => rpc('kiem_tra', { p_cycledate: cycledate, p_khoi: khoi })
+/** Nạp file Excel đã đọc (docExcel.js). ghi=false: chỉ so với DB, không ghi. Chỉ admin. */
+export const napExcel = (duLieu, ghi) => goi('nap_excel', { p_du_lieu: duLieu, p_ghi: ghi })
 
 // Nhóm hàng phải giải trình theo mã Bravo (cận date, hết date, chậm luân chuyển)
 export const LOAI_GIAI_TRINH = new Set(['hsd_6_12t', 'hsd_duoi_6t', 'het_han', 'clc_tren_24t', 'clc_tren_12t'])

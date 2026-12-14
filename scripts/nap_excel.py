@@ -14,6 +14,9 @@ Cách chạy (cần Supabase CLI đã `supabase link`):
   python scripts/nap_excel.py --file "BaoCao_TonKho_NgoaiKhoa_30_09_2026.xlsx"
   python scripts/nap_excel.py --file ... --ky 2026-09-30 --sql-only out/   # chỉ sinh SQL
 
+Trong app có nút "Nạp file Excel" (tab Kiểm tra dữ liệu) làm cùng việc: phần đọc file ở
+src/lib/docExcel.js, phần ghi ở RPC app_inventory.nap_excel. Sửa logic đọc ở đây thì sửa cả ở đó.
+
 --ky: ngày báo cáo; mặc định đọc từ tên file (dd_mm_yyyy). Đây cũng là updated_at
       (ngày hiệu lực) của phiên bản master mới.
 """

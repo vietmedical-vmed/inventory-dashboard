@@ -80,6 +80,14 @@ Cần Supabase CLI đã đăng nhập và `supabase link --project-ref nrfxymnfm
 
 **Nạp file báo cáo Excel mới** (master có phiên bản, GV bán TB, số liệu kỳ):
 
+Trong app: tab "Kiểm tra dữ liệu" → nút **Nạp file Excel** (chỉ admin). Chọn hoặc kéo thả file, app đọc file trên
+trình duyệt (`src/lib/docExcel.js`), so với DB và hiện số mã mới / đổi / giữ cùng danh sách thay đổi; chưa ghi gì cho
+tới khi bấm "Nạp vào hệ thống". Ghi qua `nap_excel` trong `inventory-api` → RPC `app_inventory.nap_excel`
+(migration `20261030000012_nap_excel.sql`), mỗi lần nạp lưu 1 dòng vào `app_inventory.lich_su_nap` (người, file, kỳ,
+kết quả). Logic đọc file giống `scripts/nap_excel.py`: sửa một bên thì sửa cả bên kia.
+
+Hoặc bằng script:
+
 ```bash
 python scripts/nap_excel.py --file "BaoCao_TonKho_NgoaiKhoa_31_10_2026.xlsx"
 ```

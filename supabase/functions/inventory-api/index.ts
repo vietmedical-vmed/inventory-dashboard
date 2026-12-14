@@ -8,6 +8,7 @@
 //   fn = một RPC đọc trong schema app_inventory (xem RPC_DOC) → { ok, data }
 //        kiem_tra chỉ admin (RPC_ROLE), role khác nhận 403 no_permission.
 //   fn = luu_giai_trinh → ghi giải trình theo mã Bravo; p_nguoi do server điền từ token.
+//   fn = nap_excel → nạp file báo cáo Excel đã đọc trên trình duyệt (p_ghi=false: chỉ xem trước). Chỉ admin.
 //   fn = 'lam_moi'  → { ok, token, expiresAt }  cấp lại token 2h (thông tin đọc lại từ shared.users)
 //
 //   Anon không gọi RPC trực tiếp được nữa (migration 20261030000006): mọi lần đọc phải có token
@@ -23,12 +24,12 @@ const RPC_DOC = new Set([
   "bao_cao", "thong_tin_snapshot", "chi_tiet", "kiem_tra", "ds_giai_trinh", "tong_hop_giai_trinh",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
-const RPC_GHI = new Set(["luu_giai_trinh"]);
+const RPC_GHI = new Set(["luu_giai_trinh", "nap_excel"]);
 // Role được xem báo cáo; rỗng = mọi tài khoản đang active.
 const ROLE_DUOC_XEM: string[] = [];
-// RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" chỉ admin xem).
+// RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" và nạp file Excel chỉ admin).
 // Giải trình: thêm role vào luu_giai_trinh để giới hạn người được ghi (chưa khai = mọi tài khoản active).
-const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"] };
+const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["admin"] };
 const TOKEN_TTL_SEC = 2 * 60 * 60;
 
 const ALLOWED_ORIGINS = ["https://vietmedical-vmed.github.io"];

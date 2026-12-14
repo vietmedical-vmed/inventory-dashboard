@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { fmtNgay, kyTruoc, layKiemTra } from '../lib/report'
 import { fmtSo, fmtTr } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
-import { Badge, ChevronRight, Download, LoadingBlock, TH } from './ui'
+import { Badge, ChevronRight, Download, LoadingBlock, TH, Upload } from './ui'
+import NapExcel from './NapExcel'
 
 // Màn kiểm tra dữ liệu chia 3 nhóm, đọc từ trên xuống:
 //   1. Nguồn dữ liệu: đã nạp đủ chưa (snapshot, master, GV bán, chốt kỳ)
@@ -155,7 +156,9 @@ const coChu = (s, ...vals) => !s || vals.some((v) => v && String(v).toLowerCase(
 // Thứ tự phân loại kho theo cột "PL kho" của file tài chính
 const PL_KHO = ['Đạt', 'Gửi', 'Kiểm tra', 'Hết hạn', 'Hủy']
 
-export default function DataCheck({ cycledate, khoi }) {
+export default function DataCheck({ cycledate, khoi, onDaNap }) {
+  const [nap, setNap] = useState(false)
+  const [ver, setVer] = useState(0)
   const [d, setD] = useState(null)
   const [err, setErr] = useState(null)
   const [chiCoBu, setChiCoBu] = useState(true)
@@ -170,7 +173,7 @@ export default function DataCheck({ cycledate, khoi }) {
     layKiemTra(cycledate, khoi)
       .then(setD)
       .catch((e) => setErr(e.message))
-  }, [cycledate, khoi])
+  }, [cycledate, khoi, ver])
 
   const thieu = useMemo(() => {
     if (!d) return []
@@ -232,7 +235,19 @@ export default function DataCheck({ cycledate, khoi }) {
         )}
       </div>
 
-      <Nhom so={1} title="Nguồn dữ liệu" note="Đã nạp đủ dữ liệu cho kỳ này chưa">
+      <Nhom
+        so={1}
+        title="Nguồn dữ liệu"
+        note="Đã nạp đủ dữ liệu cho kỳ này chưa"
+        right={
+          <button
+            className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700"
+            onClick={() => setNap(true)}
+          >
+            <Upload size={14} /> Nạp file Excel
+          </button>
+        }
+      >
         <div className="divide-y divide-slate-100">
           <DongNguon
             ok={tonOk}
@@ -246,13 +261,13 @@ export default function DataCheck({ cycledate, khoi }) {
             ten="Master đơn giá"
             chinh={`${fmtSo(d.master.so_ma)} mã (${fmtSo(d.master.so_ma_kd)} đang KD) · cập nhật ${d.master.cap_nhat_cuoi ? fmtNgay(d.master.cap_nhat_cuoi.slice(0, 10)) : '—'}`}
             phu={<span title={d.master.nguon}>{d.master.nguon || '—'}</span>}
-            canLam="Chưa có master của khối: chạy nap_excel.py"
+            canLam="Chưa có master của khối: bấm Nạp file Excel"
           />
           <DongNguon
             ok={gvOk}
             ten="GV bán TB tháng"
             chinh={`Kỳ ${d.gv_ban.ky ? fmtNgay(d.gv_ban.ky) : 'chưa có'} · ${d.gv_ban.so_nhom} nhóm`}
-            canLam={`Cần kỳ ${fmtNgay(kyCanChot)}: nạp file Excel mới bằng nap_excel.py`}
+            canLam={`Cần kỳ ${fmtNgay(kyCanChot)}: bấm Nạp file Excel với file báo cáo kỳ này`}
           />
           <DongNguon
             ok={!!daChot}
@@ -279,7 +294,7 @@ export default function DataCheck({ cycledate, khoi }) {
             ten="Mã có tồn nhưng chưa có master"
             count={chiCoBu ? thieuCoBu : d.thieu_master.length}
             tongKet={`bị loại khỏi báo cáo · SL ${fmtSo(tong(thieu, 'sl'))}`}
-            moTa="Bổ sung đơn giá, BU, nhóm SP, PL hàng hóa vào sheet DuLieu_goc rồi chạy lại nap_excel.py. Mã không có BU phần lớn thuộc khối khác."
+            moTa="Bổ sung đơn giá, BU, nhóm SP, PL hàng hóa vào sheet DuLieu_goc rồi nạp lại file (nút Nạp file Excel). Mã không có BU phần lớn thuộc khối khác."
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-1.5 text-[12px] text-slate-500">
@@ -313,7 +328,7 @@ export default function DataCheck({ cycledate, khoi }) {
             ten="Mã đang KD có tồn nhưng đơn giá = 0"
             count={d.gia_0.length}
             tongKet={`giá trị tính bằng 0 · SL ${fmtSo(tong(d.gia_0, 'sl'))}`}
-            moTa="Cập nhật đơn giá trong sheet DuLieu_goc rồi chạy lại nap_excel.py."
+            moTa="Cập nhật đơn giá trong sheet DuLieu_goc rồi nạp lại file (nút Nạp file Excel)."
             actions={<NutCsv onClick={() => taiCsv(d.gia_0, `don_gia_0_${cycledate}.csv`)} />}
           >
             <Bang
@@ -489,6 +504,17 @@ export default function DataCheck({ cycledate, khoi }) {
           Phân loại theo đuôi mã kho: GU = Gửi, HH = Hết hạn, HU = Hủy, có chữ KT (KT, 22KT, KT-CTCH) = Kiểm tra, còn lại = Đạt.
         </p>
       </Nhom>
+
+      {nap && (
+        <NapExcel
+          khoiDangXem={khoi}
+          onClose={() => setNap(false)}
+          onDaNap={() => {
+            setVer((v) => v + 1)
+            onDaNap?.()
+          }}
+        />
+      )}
     </div>
   )
 }

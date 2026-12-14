@@ -314,7 +314,7 @@ function Dashboard({ user, onDangXuat }) {
             )}
 
             {tab === 'kiem_tra' ? (
-              <DataCheck cycledate={cycledate} khoi={khoi} />
+              <DataCheck cycledate={cycledate} khoi={khoi} onDaNap={() => setNonce((n) => n + 1)} />
             ) : tab === 'giai_trinh' ? (
               <GiaiTrinhTongHop cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
             ) : tab === 'excel' ? (
