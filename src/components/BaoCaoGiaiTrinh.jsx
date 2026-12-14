@@ -4,7 +4,7 @@ import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
 import TienDoBuNhom from './TienDoBuNhom'
-import { AlertTriangle, ChevronRight, Download, FilterSelect, LoadingBlock, Panel, RefreshingBar, TH } from './ui'
+import { AlertTriangle, ChevronRight, FilterSelect, LoadingBlock, Panel, RefreshingBar, TH } from './ui'
 
 // Màn họp: gom giải trình theo nội dung (lý do), không phải bấm từng ô.
 // Giá trị: triệu VNĐ. Một lô có thể thuộc 2 loại (vd HSD dưới 6T và CLC trên 24T)
@@ -247,7 +247,7 @@ const CACH_XEM = [
   { value: 'bu', label: 'BU → Loại hàng' },
 ]
 
-export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, phienBan, onDrill }) {
+export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill }) {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -255,7 +255,6 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
   const [cach, setCach] = useState('loai')
   const [mo, setMo] = useState(() => new Set())
   const [toanManHinh, setToanManHinh] = useState(false)
-  const [dangXuat, setDangXuat] = useState(false)
 
   useEffect(() => {
     let huy = false
@@ -408,24 +407,26 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
   }, [])
   const batToanManHinh = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
 
-  const xuat = async () => {
-    setDangXuat(true)
-    try {
-      await xuatBaoCaoGiaiTrinh({
-        khoi: khoi2.map((k) => ({ ...k, con: k.con.map((c) => ({ ...c, lyDo: gomLyDo(c.list, thangNay) })) })),
-        cach,
-        rows: loc,
-        ten,
-        tenLoai: (x) => LOAI.get(x)?.label || x,
-        cycledate,
-        khoiTen: khoi,
-        buTen: tenLoc,
-        thangNay,
-      })
-    } finally {
-      setDangXuat(false)
+  // Nút "Xuất Excel" trên header gọi hàm này khi đang ở tab: xuất đúng loại / BU / cách trình bày đang xem
+  const xuat = () =>
+    xuatBaoCaoGiaiTrinh({
+      khoi: khoi2.map((k) => ({ ...k, con: k.con.map((c) => ({ ...c, lyDo: gomLyDo(c.list, thangNay) })) })),
+      cach,
+      rows: loc,
+      ten,
+      tenLoai: (x) => LOAI.get(x)?.label || x,
+      cycledate,
+      khoiTen: khoi,
+      buTen: tenLoc,
+      thangNay,
+    })
+  useEffect(() => {
+    if (!xuatRef) return
+    xuatRef.current = loc.length ? xuat : null
+    return () => {
+      xuatRef.current = null
     }
-  }
+  })
 
   if (err && !rows) return <LoadingBlock error={err} />
   if (!rows) return <LoadingBlock />
@@ -460,14 +461,6 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
         >
           {toanManHinh ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
         </button>
-        <button
-          type="button"
-          disabled={!loc.length || dangXuat}
-          onClick={xuat}
-          className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-        >
-          <Download size={13} /> {dangXuat ? 'Đang xuất…' : 'Excel'}
-        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -487,12 +480,13 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
+          className="flex flex-col"
           title="Kế hoạch xử lý theo tháng dự kiến"
           subtitle={`Giá trị đã giải trình ${tr(daLoc)}/${tr(tongLoc)} tr theo tháng dự kiến${loai === 'all' ? ' · cộng các loại nên có thể tính trùng lô' : ''}`}
         >
-          <div className="px-4 py-3">
+          <div className="flex min-h-0 flex-1 flex-col px-3 pb-2 pt-3">
             {keHoach.co ? (
-              <StackedBars categories={keHoach.categories} series={keHoach.series} height={220} />
+              <StackedBars categories={keHoach.categories} series={keHoach.series} height={220} fill />
             ) : (
               <div className="py-8 text-center text-[12px] text-slate-400">Chưa có giải trình nào.</div>
             )}

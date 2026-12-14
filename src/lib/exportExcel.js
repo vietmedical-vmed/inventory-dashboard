@@ -23,14 +23,14 @@ const NEN = 'FFEEF2F9'
 const MAU_COT = { 7: 'FFE41E3F', 14: 'FFE41E3F', 16: 'FF7C3AED' }
 
 /** Xuất bảng báo cáo chính theo bố cục sheet Excel gốc (giá trị, không công thức). */
-export async function xuatExcel({ model, cycledate, khoi, canhBao, nhanKy }) {
+export async function xuatExcel({ model, cycledate, khoi, canhBao, nhanKy, tenLoc }) {
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Bao_cao', { views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }] })
   const nCol = 16
 
   ws.mergeCells(1, 1, 1, nCol)
-  ws.getCell(1, 1).value = `BÁO CÁO TỒN KHO - KHỐI ${khoi} (tại ${fmtNgay(cycledate)})`
+  ws.getCell(1, 1).value = `BÁO CÁO TỒN KHO - KHỐI ${khoi}${tenLoc ? ` - ${tenLoc}` : ''} (tại ${fmtNgay(cycledate)})`
   ws.getCell(1, 1).font = { bold: true, size: 14 }
   ws.mergeCells(2, 1, 2, nCol)
   ws.getCell(2, 1).value =

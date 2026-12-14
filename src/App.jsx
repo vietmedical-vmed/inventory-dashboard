@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReportTable, { MAU_GIAI_TRINH } from './components/ReportTable'
 import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
@@ -66,25 +66,10 @@ const PHAN = [
   { key: 'loi_kt', label: 'Lỗi / KT', color: 'var(--st-warning)' },
 ]
 
-function DeltaText({ v, so }) {
-  if (v == null || !Number.isFinite(v)) return null
-  return (
-    <span className={v > 0 ? 'text-red-600' : 'text-emerald-700'}>
-      {v > 0 ? '▲' : '▼'} {fmtPct(Math.abs(v))} <span className="text-slate-400">so {so}</span>
-    </span>
-  )
-}
-
-function TongCard({ k, periods }) {
+function TongCard({ k }) {
   const tong = k.tong_kd || 0
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-[11px] tracking-wide text-slate-400">
-        <span>Tổng tồn kho - hàng đang kinh doanh</span>
-        <span className="text-[12px]">
-          <DeltaText v={k.pct_ky_truoc} so={fmtNgay(periods.at(-1).ky)} />
-        </span>
-      </div>
+    <div className="flex flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5">
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-[13px] font-semibold text-slate-800">Giá trị tồn</span>
         <span className="num text-[22px] font-bold text-blue-600">
@@ -103,9 +88,9 @@ function TongCard({ k, periods }) {
             ) : null,
           )}
       </div>
-      <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
         {PHAN.map((p) => (
-          <span key={p.key} className="flex items-center gap-1">
+          <span key={p.key} className="flex items-center gap-1 whitespace-nowrap">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} aria-hidden />
             {p.label} <span className="num text-slate-400">{tong ? fmtPct(k[p.key] / tong) : ''}</span>
           </span>
@@ -115,17 +100,18 @@ function TongCard({ k, periods }) {
   )
 }
 
-function StatCard({ label, swatch, value, unit, sub, warn }) {
+/** Thẻ KPI: nhãn và dòng phụ 1 dòng (cắt bớt nếu hẹp, đủ chữ khi rê chuột). */
+function StatCard({ label, title, swatch, value, unit, sub, warn }) {
   return (
-    <div className={`rounded-xl border bg-white p-3.5 ${warn ? 'border-red-200' : 'border-slate-200'}`}>
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] tracking-wide text-slate-400">
-        {swatch && <span className="h-2 w-2 rounded-sm" style={{ background: swatch }} aria-hidden />}
-        {label}
+    <div title={title} className={`min-w-0 rounded-xl border bg-white p-3.5 ${warn ? 'border-red-200' : 'border-slate-200'}`}>
+      <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[11px] tracking-wide text-slate-400">
+        {swatch && <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: swatch }} aria-hidden />}
+        <span className="truncate">{label}</span>
       </div>
-      <div className={`num text-[20px] font-bold ${warn ? 'text-red-600' : 'text-slate-800'}`}>
+      <div className={`num whitespace-nowrap text-[20px] font-bold ${warn ? 'text-red-600' : 'text-slate-800'}`}>
         {value} {unit && <span className="text-[12px] font-semibold text-slate-400">{unit}</span>}
       </div>
-      {sub && <div className="mt-0.5 text-[11px] text-slate-400">{sub}</div>}
+      {sub && <div className="mt-0.5 truncate text-[11px] text-slate-400">{sub}</div>}
     </div>
   )
 }
@@ -142,6 +128,8 @@ function Dashboard({ user, onDangXuat }) {
   const [err, setErr] = useState(null)
   const [drill, setDrill] = useState(null)
   const [exporting, setExporting] = useState(false)
+  // Tab Báo cáo giải trình đăng ký hàm xuất Excel theo đúng phần đang xem
+  const xuatGt = useRef(null)
   const [nonce, setNonce] = useState(0)
   // Bộ lọc chung cho mọi tab: BU, nhóm SP (nhóm SP thuộc BU đang chọn)
   const [locBu, setLocBu] = useState('all')
@@ -291,11 +279,13 @@ function Dashboard({ user, onDangXuat }) {
               </button>
               <button
                 type="button"
-                disabled={!view || exporting}
+                disabled={!view || exporting || tab === 'kiem_tra'}
+                title={tab === 'kiem_tra' ? 'Không có dữ liệu để xuất ở tab này' : 'Xuất Excel phần đang xem'}
                 onClick={async () => {
                   setExporting(true)
                   try {
-                    await xuatExcel({ ...view, cycledate, khoi })
+                    if (tab === 'bao_cao_gt') await xuatGt.current?.()
+                    else await xuatExcel({ ...view, cycledate, khoi })
                   } finally {
                     setExporting(false)
                   }
@@ -395,10 +385,11 @@ function Dashboard({ user, onDangXuat }) {
           <>
             {tab !== 'kiem_tra' && (
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)]">
-                <TongCard k={k} periods={view.periods} />
+                <TongCard k={k} />
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   <StatCard
-                    label="Hàng xấu (hết date + hủy + lỗi)"
+                    label="Hàng xấu"
+                    title="Hàng xấu = hết date, hỏng + đã duyệt chờ hủy + lỗi / KT"
                     swatch="var(--st-critical)"
                     value={fmtTy(k.xau)}
                     unit="tỷ"
@@ -406,7 +397,8 @@ function Dashboard({ user, onDangXuat }) {
                     warn={k.tong_kd && k.xau / k.tong_kd > NGUONG.pct_xau}
                   />
                   <StatCard
-                    label="Chậm luân chuyển (CLC)"
+                    label="Chậm luân chuyển"
+                    title="Chậm luân chuyển (CLC): tồn trên 06T + trên 12T + trên 24T"
                     swatch="var(--st-clc)"
                     value={fmtTy(k.clc)}
                     unit="tỷ"
@@ -414,10 +406,11 @@ function Dashboard({ user, onDangXuat }) {
                     warn={k.tong_kd && k.clc / k.tong_kd > NGUONG.pct_clc}
                   />
                   <StatCard
-                    label="% tồn đọng / tổng tồn"
+                    label="Tồn đọng / tổng tồn"
+                    title="Tồn đọng = hết date + chờ hủy + lỗi / KT + CLC"
                     swatch="var(--st-warning)"
                     value={tdNay?.ton_dong != null && tdNay.tong_kd ? fmtPct(tdNay.ton_dong / tdNay.tong_kd) : '–'}
-                    sub={tdTruoc?.ton_dong != null && tdTruoc.tong_kd ? `kỳ trước ${fmtPct(tdTruoc.ton_dong / tdTruoc.tong_kd)}` : 'HH + chờ hủy + lỗi + CLC'}
+                    sub={tdTruoc?.ton_dong != null && tdTruoc.tong_kd ? `kỳ trước ${fmtPct(tdTruoc.ton_dong / tdTruoc.tong_kd)}` : 'HH + hủy + lỗi + CLC'}
                   />
                   <StatCard
                     label="Hệ số tồn kho TB"
@@ -442,6 +435,7 @@ function Dashboard({ user, onDangXuat }) {
                 nhom={locNhom}
                 tenLoc={view.tenLoc}
                 onChuyenBu={chuyenBu}
+                xuatRef={xuatGt}
                 phienBan={gtVer + nonce}
                 onDrill={onDrill}
               />
