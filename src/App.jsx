@@ -3,12 +3,11 @@ import ReportTable, { MAU_GIAI_TRINH } from './components/ReportTable'
 import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
-import GiaiTrinhTongHop from './components/GiaiTrinhTongHop'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
 import Login from './components/Login'
 import { CanhBaoTonDong, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
-import { fmtNgay, layDanhSachKhoi, layDanhSachSnapshot, layDanhSachThang, taiBaoCao } from './lib/report'
+import { fmtNgay, kyMacDinh, layDanhSachKhoi, layDanhSachSnapshot, layDanhSachThang, taiBaoCao } from './lib/report'
 import { canhBaoTonDong, dungMoHinh } from './lib/model'
 import { fmtHs, fmtPct, fmtSo, fmtTr, fmtTy } from './lib/format'
 import { xuatExcel } from './lib/exportExcel'
@@ -35,7 +34,6 @@ const TABS = [
   { key: 'excel', label: 'Tổng quan', sub: 'Tồn kho hàng đang kinh doanh theo BU / nhóm SP, bố cục như file báo cáo Excel' },
   { key: 'so_sanh', label: 'Xu hướng tồn kho', sub: 'Tổng tồn kho hàng đang KD qua các kỳ' },
   { key: 'bao_cao_gt', label: 'Báo cáo giải trình', sub: 'Giải trình gom theo lý do, kế hoạch xử lý theo tháng — dùng khi họp' },
-  { key: 'giai_trinh', label: 'Tiến độ giải trình', sub: 'Mã × kho cần giải trình theo loại hàng: cận date, hết date / hỏng, chậm luân chuyển' },
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
 
@@ -136,9 +134,10 @@ function Dashboard({ user, onDangXuat }) {
         setThangs(t)
         // hiện chỉ có khối Ngoại khoa nên không cần bộ lọc khối
         setKhoi(k[0] || null)
-        // mỗi tháng chỉ dùng snapshot mới nhất, ẩn tháng thiếu dữ liệu
+        // mỗi tháng chỉ dùng snapshot mới nhất, ẩn tháng thiếu dữ liệu;
+        // mặc định tháng trước nếu tháng hiện tại chưa hết
         const thang = t.map((x) => x.cycledate)
-        setCycledate((cur) => (thang.includes(cur) ? cur : thang[0] || null))
+        setCycledate((cur) => (thang.includes(cur) ? cur : kyMacDinh(thang)))
       })
       .catch((e) => setErr(e.message))
   }, [nonce])
@@ -319,8 +318,6 @@ function Dashboard({ user, onDangXuat }) {
               <DataCheck cycledate={cycledate} khoi={khoi} onDaNap={() => setNonce((n) => n + 1)} />
             ) : tab === 'bao_cao_gt' ? (
               <BaoCaoGiaiTrinh cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
-            ) : tab === 'giai_trinh' ? (
-              <GiaiTrinhTongHop cycledate={cycledate} khoi={khoi} model={view.model} phienBan={gtVer + nonce} onDrill={onDrill} />
             ) : tab === 'excel' ? (
               <div className="space-y-4">
                 {view.model.bus.map((g) => (

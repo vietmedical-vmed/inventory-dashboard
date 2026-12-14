@@ -3,6 +3,7 @@ import { NHOM_GIAI_TRINH, fmtNgay, fmtThang, layTongHopGiaiTrinh } from '../lib/
 import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
+import TienDoBuNhom from './TienDoBuNhom'
 import { AlertTriangle, ChevronRight, Download, FilterSelect, LoadingBlock, Panel, RefreshingBar, TH } from './ui'
 
 // Màn họp: gom giải trình theo nội dung (lý do), không phải bấm từng ô.
@@ -272,11 +273,12 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDr
 
   const ten = useMemo(() => {
     const b = new Map(model.bus.map((g, i) => [g.bu, { ten: g.ten, i }]))
-    const n = new Map(model.bus.flatMap((g) => g.nhom.map((r) => [`${g.bu}|${r.nhom_sp}`, r.ten])))
+    const n = new Map(model.bus.flatMap((g) => g.nhom.map((r, j) => [`${g.bu}|${r.nhom_sp}`, { ten: r.ten, j }])))
     return {
       bu: (x) => b.get(x)?.ten || x,
-      nhom: (x, y) => n.get(`${x}|${y}`) || y,
+      nhom: (x, y) => n.get(`${x}|${y}`)?.ten || y,
       thuTu: (x) => b.get(x)?.i ?? 999,
+      thuTuNhom: (x, y) => n.get(`${x}|${y}`)?.j ?? 999,
     }
   }, [model])
 
@@ -541,6 +543,22 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, phienBan, onDr
           </div>
         </Panel>
       </div>
+
+      <TienDoBuNhom
+        rows={loc}
+        loaiHien={loaiHien}
+        ten={ten}
+        onDrill={(b, n, l) =>
+          onDrill({
+            bu: b,
+            nhom: n,
+            buTen: ten.bu(b),
+            nhomTen: n ? ten.nhom(b, n) : undefined,
+            cot: l,
+            label: LOAI.get(l)?.label,
+          })
+        }
+      />
 
       {khoi2.length === 0 && <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>}
       {khoi2.map((k) => {
