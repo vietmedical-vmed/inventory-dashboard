@@ -195,12 +195,20 @@ export async function taiBaoCao(cycledate, khoi, snapshots) {
   const periods = await Promise.all(
     ky.map(async (k) => {
       const stored = daChot.filter((r) => r.ky === k)
-      if (stored.length) return { ky: k, nguon: 'Đã chốt', bang: bangKy(stored) }
+      // Kỳ đã chốt có thể chỉ có vài chỉ tiêu (vd. chỉ tong_kd lấy từ cột "kỳ trước" của file
+      // tháng sau): chỉ tiêu nào thiếu thì bổ sung từ snapshot, chỉ tiêu đã chốt giữ nguyên.
+      const thieu = stored.length ? CHI_TIEU.filter((ct) => bangKy(stored).get('', '', ct) == null) : CHI_TIEU
+      if (!thieu.length) return { ky: k, nguon: 'Đã chốt', bang: bangKy(stored) }
       const han = iso(new Date(parseIso(k).getTime() - 15 * 86400000))
       const snap = snapshots.find((s) => s <= k && s >= han)
-      if (!snap) return { ky: k, nguon: 'Chưa có số liệu', bang: bangKy([]) }
+      if (!snap) return { ky: k, nguon: stored.length ? 'Đã chốt' : 'Chưa có số liệu', bang: bangKy(stored) }
       const r = await rpc('bao_cao', { p_cycledate: snap, p_khoi: khoi })
-      return { ky: k, nguon: `Ước tính từ snapshot ${fmtNgay(snap)}`, bang: bangKy(tuBaoCao(r)) }
+      const boSung = tuBaoCao(r).filter((e) => thieu.includes(e.chi_tieu))
+      return {
+        ky: k,
+        nguon: stored.length ? `Đã chốt, bổ sung từ snapshot ${fmtNgay(snap)}` : `Ước tính từ snapshot ${fmtNgay(snap)}`,
+        bang: bangKy([...stored, ...boSung]),
+      }
     }),
   )
   return { rows: num(rows), info: info?.[0] || null, periods, ten: tenHienThi(ten) }
