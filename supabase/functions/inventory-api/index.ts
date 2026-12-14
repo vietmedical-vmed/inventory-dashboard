@@ -11,7 +11,7 @@
 //   fn = nap_excel → nạp file báo cáo Excel đã đọc trên trình duyệt (p_ghi=false: chỉ xem trước). Chỉ admin.
 //   fn = 'lam_moi'  → { ok, token, expiresAt }  cấp lại token 2h (thông tin đọc lại từ shared.users)
 //
-//   product_manager chỉ thấy các BU mình phụ trách, đủ mọi nhóm SP của BU đó: BU lấy từ users.bu
+//   product_manager và area_manager chỉ thấy các BU mình phụ trách, đủ mọi nhóm SP của BU đó: BU lấy từ users.bu
 //   (chcs / thnk / cttm, đổi qua map_bu; "all" = mọi BU) cộng BU của các nhóm ghi ở users.scope (qua map_nhom).
 //   Server lọc kết quả bao_cao / chi_tiet / ds_ton_kho_ky / tong_hop_giai_trinh / ds_giai_trinh và từ chối
 //   luu_giai_trinh cho mã ngoài BU. Dòng tổng khối của kỳ đã chốt bị bỏ, client tự cộng từ các BU được xem.
@@ -37,7 +37,7 @@ const ROLE_DUOC_XEM: string[] = [];
 // Giải trình: thêm role vào luu_giai_trinh để giới hạn người được ghi (chưa khai = mọi tài khoản active).
 const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["admin"] };
 // Role chỉ xem BU mình phụ trách.
-const ROLE_THEO_BU = new Set(["product_manager"]);
+const ROLE_THEO_BU = new Set(["product_manager", "area_manager"]);
 // RPC trả dòng có cột bu: lọc theo BU được xem.
 const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh"]);
 const TOKEN_TTL_SEC = 2 * 60 * 60;
@@ -151,7 +151,7 @@ async function requireUser(db: SupabaseClient, token: string, secret: string): P
 const chuan = (s: unknown) => String(s ?? "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 const tach = (s: unknown) => String(s ?? "").split(/[,;]/).map(chuan).filter(Boolean);
 
-// null = xem mọi BU. product_manager: tập BU (tên báo cáo tồn kho, đã chuẩn hoá) gồm
+// null = xem mọi BU. product_manager / area_manager: tập BU (tên báo cáo tồn kho, đã chuẩn hoá) gồm
 //  - users.bu: mã BU dùng chung (chcs / thnk / cttm) đổi qua map_bu, hoặc ghi thẳng tên báo cáo (CTCH...);
 //    có "all" = mọi BU;
 //  - BU của các nhóm ở users.scope (tên danh mục chung hoặc tên báo cáo, đổi qua map_nhom).
