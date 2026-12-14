@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LOAI_GIAI_TRINH, fmtThang, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangInput } from '../lib/report'
-import { fmtSo, fmtTr, fmtTr1 } from '../lib/format'
+import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 
 const TRANG_THAI = { USABLE: 'Đang SD', HET_HAN: 'Hết date', HUY: 'Chờ hủy', LOI_KT: 'Lỗi/KT' }
@@ -352,8 +352,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, tenNhom = (bu, n)
                       <td className="max-w-[160px] break-all px-2 py-1">{r.serialcode}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.expirydate}</td>
                       <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
-                      <td className="num px-2 py-1 text-right">{r.don_gia == null ? '' : fmtTr1(Number(r.don_gia) / 1e6)}</td>
-                      <td className="num px-2 py-1 text-right font-semibold">{fmtTr1(r.gia_tri)}</td>
+                      <td className="num px-2 py-1 text-right">{r.don_gia == null ? '' : fmtTr3(Number(r.don_gia) / 1e6)}</td>
+                      <td className="num px-2 py-1 text-right font-semibold">{fmtTr3(r.gia_tri)}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>
                       <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>
                       <td className="whitespace-nowrap px-2 py-1">{TRANG_THAI[r.nhom_trang_thai] || r.nhom_trang_thai}</td>
