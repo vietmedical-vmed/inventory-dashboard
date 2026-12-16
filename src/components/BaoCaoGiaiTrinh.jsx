@@ -33,6 +33,9 @@ const khoaLyDo = (s) =>
         .toLocaleLowerCase('vi')
     : CHUA
 
+// Dòng của nhóm giải trình theo lô (migration 0030) có lo: số lô, '#' = lô không số
+const tenLo = (lo) => (lo === '#' ? '(không số)' : lo)
+
 /** Gom danh sách mã × kho thành các lý do, lớn trước; "chưa giải trình" cuối. */
 function gomLyDo(list, thangNay) {
   const m = new Map()
@@ -214,7 +217,7 @@ function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
               <tbody>
                 {g.rows.slice(0, TOP_LO).map((r) => (
                   <tr
-                    key={`${r.ma_bravo}|${r.kho}|${r.nhom_sp}`}
+                    key={`${r.ma_bravo}|${r.kho}|${r.lo}|${r.nhom_sp}`}
                     onClick={() => onDrill(r)}
                     title={`${r.canh_bao ? 'Mã warning · ' : ''}Bấm để xem lô và sửa giải trình`}
                     className={`cursor-pointer border-t border-slate-200/70 hover:bg-white ${r.canh_bao ? 'text-orange-600' : ''}`}
@@ -226,7 +229,10 @@ function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
                     <td className="whitespace-nowrap px-2 py-1 font-mono text-slate-500">{r.ma_ncc}</td>
                     <td className="min-w-[200px] px-2 py-1">{r.ten_mat_hang}</td>
                     <td className="px-2 py-1 text-slate-500">{ten.nhom(r.bu, r.nhom_sp)}</td>
-                    <td className="whitespace-nowrap px-2 py-1">{r.kho}</td>
+                    <td className="whitespace-nowrap px-2 py-1">
+                      {r.kho}
+                      {r.lo && <span className="text-slate-400"> · lô {tenLo(r.lo)}</span>}
+                    </td>
                     <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
                     <td className="num px-2 py-1 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
                     <td className={`whitespace-nowrap px-2 py-1 ${thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay ? 'text-red-600' : 'text-blue-700'}`}>
@@ -256,7 +262,7 @@ function gomWarning(list) {
   const m = new Map()
   for (const r of list) {
     if (!r.canh_bao) continue
-    const k = `${r.ma_bravo}|${r.kho}`
+    const k = `${r.ma_bravo}|${r.kho}|${r.lo}`
     const g = m.get(k) || { khoa: k, loais: [], gt: 0, r }
     g.loais.push(r)
     if (r.gia_tri > g.gt) {
@@ -522,7 +528,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
       g.rows.push(r)
       g.ma.add(r.ma_bravo)
       g.bu.add(r.bu)
-      const k = `${r.bu}|${r.nhom_sp}|${r.ma_bravo}|${r.kho}`
+      const k = `${r.bu}|${r.nhom_sp}|${r.ma_bravo}|${r.kho}|${r.lo}`
       g.khoa.set(k, loai === 'all' ? r.gia_tri_hop : (g.khoa.get(k) || 0) + r.gia_tri)
     }
     return [...m.values()]
@@ -734,7 +740,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
                 {x.list.length === 0 && <div className="py-3 text-[12px] text-slate-400">Không có.</div>}
                 {x.list.map((r) => (
                   <div
-                    key={`${r.loai}|${r.ma_bravo}|${r.kho}`}
+                    key={`${r.loai}|${r.ma_bravo}|${r.kho}|${r.lo}`}
                     onClick={() => drill(r)}
                     title={`${r.ten_mat_hang} · ${LOAI.get(r.loai)?.label} · ${ten.bu(r.bu)}${r.noi_dung ? `\n${r.noi_dung}` : ''}`}
                     className={`flex cursor-pointer items-baseline justify-between gap-2 border-t border-slate-100 py-1 text-[12px] hover:bg-blue-50 ${r.canh_bao ? 'text-orange-600' : ''}`}
@@ -742,7 +748,11 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
                     <span className="min-w-0 truncate">
                       {r.canh_bao && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
                       <span className="font-mono">{r.ma_bravo}</span>
-                      <span className="text-slate-400"> · {r.kho}</span>
+                      <span className="text-slate-400">
+                        {' '}
+                        · {r.kho}
+                        {r.lo && ` · lô ${tenLo(r.lo)}`}
+                      </span>
                       <span className="text-slate-500"> · {r.ten_mat_hang}</span>
                     </span>
                     <span className="num shrink-0 font-semibold">

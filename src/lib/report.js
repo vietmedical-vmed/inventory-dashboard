@@ -121,10 +121,16 @@ export const LOAI_GIAI_TRINH = new Set(['hsd_6_12t', 'hsd_duoi_6t', 'het_han', '
 
 /** Khoá giải trình: mã hàng × kho. */
 export const khoaGt = (ma, kho) => `${ma}|${kho ?? ''}`
+/** Khoá lô như giai_trinh.so_lo (migration 0030): bỏ khoảng trắng 2 đầu, lô không số = '#'. */
+export const khoaSoLo = (soLo) => String(soLo ?? '').trim() || '#'
+/** Khoá giải trình theo lô (nhóm giải trình theo lô): mã × kho × lô. */
+export const khoaGtLo = (ma, kho, soLo) => `${khoaGt(ma, kho)}|${khoaSoLo(soLo)}`
+/** Tách khoá: { ma, kho, lo } (lo = '' khi là khoá mã × kho). */
 export const tachKhoaGt = (k) => {
-  const i = k.indexOf('|')
-  return { ma: k.slice(0, i), kho: k.slice(i + 1) }
+  const [ma, kho = '', ...lo] = k.split('|')
+  return { ma, kho, lo: lo.join('|') }
 }
+export const laKhoaLo = (k) => tachKhoaGt(k).lo !== ''
 
 // Màn chi tiết gộp mọi loại phải giải trình (chi_tiet p_cot = 'can_gt', migration 0027)
 export const LOAI_GOP = 'can_gt'
@@ -150,7 +156,7 @@ export const khoaLoai = (loai, khoa) => `${loai}#${khoa}`
  */
 export async function layGiaiTrinh(cycledate, loai) {
   const rows = await rpc('ds_giai_trinh', { p_cycledate: cycledate, p_loai: loai })
-  return new Map(rows.map((r) => [khoaLoai(r.loai, khoaGt(r.ma_bravo, r.kho)), r]))
+  return new Map(rows.map((r) => [khoaLoai(r.loai, r.so_lo ? `${khoaGt(r.ma_bravo, r.kho)}|${r.so_lo}` : khoaGt(r.ma_bravo, r.kho)), r]))
 }
 
 // Nhóm hàng giải trình, gom theo loại hàng cho màn tổng hợp tiến độ
@@ -212,6 +218,22 @@ export const luuGiaiTrinhNhieuLoai = (cycledate, dich, noiDung, thangDuKien = ''
     p_loai: dich.map((d) => d.loai),
     p_ma_bravo: dich.map((d) => tachKhoaGt(d.khoa).ma),
     p_kho: dich.map((d) => tachKhoaGt(d.khoa).kho),
+    p_noi_dung: noiDung,
+    p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
+    p_canh_bao: !!canhBao,
+  })
+
+/**
+ * Giải trình theo lô (nhóm giải trình theo lô, chỉ PM của nhóm): dich [{ loai, khoa }] với khoa = khoaGtLo.
+ * Một transaction; nội dung rỗng = xoá giải trình riêng của lô.
+ */
+export const luuGiaiTrinhLo = (cycledate, dich, noiDung, thangDuKien = '', canhBao = false) =>
+  rpc('luu_giai_trinh_lo', {
+    p_cycledate: cycledate,
+    p_loai: dich.map((d) => d.loai),
+    p_ma_bravo: dich.map((d) => tachKhoaGt(d.khoa).ma),
+    p_kho: dich.map((d) => tachKhoaGt(d.khoa).kho),
+    p_so_lo: dich.map((d) => tachKhoaGt(d.khoa).lo),
     p_noi_dung: noiDung,
     p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
     p_canh_bao: !!canhBao,

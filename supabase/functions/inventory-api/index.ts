@@ -9,6 +9,9 @@
 //        kiem_tra chỉ admin (RPC_ROLE), role khác nhận 403 no_permission.
 //   fn = luu_giai_trinh → ghi giải trình theo mã Bravo; p_nguoi do server điền từ token.
 //   fn = luu_giai_trinh_nhieu_loai → như luu_giai_trinh, nhiều loại một lần (màn chi tiết gộp mọi loại).
+//   fn = luu_giai_trinh_lo → giải trình theo từng lô cho nhóm giải trình theo lô (_nhom_gt_theo_lo, migration 0030):
+//        chỉ product_manager có nhóm đó trong users.scope / users.nhom_san_pham được ghi. Nhóm này không ghi được
+//        qua luu_giai_trinh / luu_giai_trinh_nhieu_loai. chi_tiet trả thêm duoc_ghi_lo cho từng dòng.
 //   fn = nap_excel → nạp file báo cáo Excel đã đọc trên trình duyệt (p_ghi=false: chỉ xem trước). Chỉ admin.
 //   fn = he_so_tieu_chuan / luu_he_so_tieu_chuan → đọc / sửa số tháng đặt + safety stock (hệ số tồn kho
 //        tiêu chuẩn) dùng chung với app Đặt hàng (app_order.app_config 'goi_y'). Sửa chỉ admin; đổi số tháng
@@ -38,7 +41,7 @@ const RPC_DOC = new Set([
   "he_so_tieu_chuan", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
-const RPC_GHI = new Set(["luu_giai_trinh", "luu_giai_trinh_nhieu_loai", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so", "luu_giai_trinh_he_so_sp"]);
+const RPC_GHI = new Set(["luu_giai_trinh", "luu_giai_trinh_nhieu_loai", "luu_giai_trinh_lo", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so", "luu_giai_trinh_he_so_sp"]);
 // Role được xem báo cáo; rỗng = mọi tài khoản đang active.
 const ROLE_DUOC_XEM: string[] = [];
 // RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" và nạp file Excel chỉ admin).
@@ -108,7 +111,23 @@ Deno.serve(async (req) => {
     if (RPC_GHI.has(fn)) args.p_nguoi = fn === "luu_he_so_tieu_chuan" ? user.username : user.ho_va_ten || user.username;
     const buXem = await buDuocXem(db, user);
 
-    if (buXem && (fn === "luu_giai_trinh" || fn === "luu_giai_trinh_nhieu_loai")) {
+    // Nhóm giải trình theo lô: chỉ PM của nhóm, chỉ qua luu_giai_trinh_lo
+    if (fn === "luu_giai_trinh" || fn === "luu_giai_trinh_nhieu_loai" || fn === "luu_giai_trinh_lo") {
+      const ma = Array.isArray(args.p_ma_bravo) ? [...new Set((args.p_ma_bravo as unknown[]).map(String))] : [];
+      const theoLo = await nhomGtLo(db, ma);
+      if (fn !== "luu_giai_trinh_lo" && theoLo.size) {
+        throw new HttpError(403, "no_permission", `Nhóm ${[...new Set(theoLo.values())].join(", ")} giải trình theo từng lô: tick từng lô ở màn chi tiết lô`);
+      }
+      if (fn === "luu_giai_trinh_lo") {
+        if (ma.some((m) => !theoLo.has(m))) throw new HttpError(400, "bad_args", "Có mã hàng không thuộc nhóm giải trình theo lô");
+        const khongQuyen = [...new Set(theoLo.values())].filter((n) => !duocGhiLo(user, n));
+        if (khongQuyen.length) {
+          throw new HttpError(403, "no_permission", `Chỉ PM của nhóm ${khongQuyen.join(", ")} được giải trình nhóm này`);
+        }
+      }
+    }
+
+    if (buXem && (fn === "luu_giai_trinh" || fn === "luu_giai_trinh_nhieu_loai" || fn === "luu_giai_trinh_lo")) {
       const ma = Array.isArray(args.p_ma_bravo) ? (args.p_ma_bravo as unknown[]).map(String) : [];
       const cuaMa = await buCuaMa(db, String(args.p_cycledate ?? ""), ma);
       if (ma.some((m) => !buXem.has(chuan(cuaMa.get(m))))) {
@@ -125,6 +144,10 @@ Deno.serve(async (req) => {
     // Số tháng đặt mặc định quyết định số tháng KH trong cache chỉ số của app Đặt hàng (như saveConfig bên đó)
     if (fn === "luu_he_so_tieu_chuan" && args.p_so_thang_dat != null) {
       try { await db.rpc("refresh_usage_indicators"); } catch (e) { console.error("refresh_usage_indicators", e); }
+    }
+    // Chi tiết lô: dòng của nhóm giải trình theo lô ghi kèm người đang xem có được tick không
+    if (fn === "chi_tiet" && Array.isArray(data)) {
+      for (const r of data as Record<string, unknown>[]) if (r.nhom_gt_lo) r.duoc_ghi_lo = duocGhiLo(user, r.nhom_gt_lo);
     }
     if (!buXem || !Array.isArray(data)) return json({ ok: true, data });
 
@@ -188,6 +211,20 @@ async function buDuocXem(db: SupabaseClient, user: User): Promise<Set<string> | 
   for (const r of mb.data ?? []) if (maBu.has(chuan(r.bu_code)) || maBu.has(chuan(r.bu))) out.add(chuan(r.bu));
   for (const r of mn.data ?? []) if (nhom.has(chuan(r.nhom_san_pham)) || nhom.has(chuan(r.nhom_sp))) out.add(chuan(r.bu));
   return out;
+}
+
+// Nhóm giải trình theo lô: chỉ product_manager có nhóm (tên nhóm danh mục) trong users.scope / users.nhom_san_pham.
+function duocGhiLo(user: User, nhom: unknown): boolean {
+  if (String(user.role ?? "").trim().toLowerCase() !== "product_manager") return false;
+  return new Set([...tach(user.scope), ...tach(user.nhom_san_pham)]).has(chuan(nhom));
+}
+
+// Mã Bravo → nhóm danh mục, chỉ các mã giải trình theo lô.
+async function nhomGtLo(db: SupabaseClient, ma: string[]): Promise<Map<string, string>> {
+  if (!ma.length) return new Map();
+  const { data, error } = await db.schema("app_inventory").rpc("nhom_gt_lo", { p_ma_bravo: ma });
+  if (error) throw new HttpError(400, "rpc_error", error.message);
+  return new Map((data ?? []).map((r: { ma_bravo: string; nhom: string }) => [r.ma_bravo, r.nhom]));
 }
 
 // Mã Bravo → BU theo master hiệu lực tại ngày snapshot.

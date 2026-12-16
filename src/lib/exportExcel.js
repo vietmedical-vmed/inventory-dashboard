@@ -212,10 +212,13 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenL
   ws.getColumn(1).width = 70
   for (const [c, w] of [[2, 8], [3, 8], [4, 14], [5, 10], [6, 18], [7, 14], [8, 24]]) ws.getColumn(c).width = w
 
+  // Lô của dòng giải trình theo lô (migration 0030): '#' = lô không số, '' = dòng mã × kho
+  const tenLo = (lo) => (!lo ? '' : lo === '#' ? '(không số)' : lo)
+
   // ---------- Chi tiết ----------
   const ct = wb.addWorksheet('Chi_tiet', { views: [{ state: 'frozen', ySplit: 4 }] })
-  const cot2 = ['Loại', 'BU', 'Nhóm SP', 'Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Kho', 'SL', 'Số lô', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Quá hạn', 'Warning', 'Người giải trình', 'Lúc giải trình']
-  tieuDe(ct, cot2.length, 'Mỗi dòng 1 mã × kho trong 1 loại. Đơn vị: Triệu VNĐ.')
+  const cot2 = ['Loại', 'BU', 'Nhóm SP', 'Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'Kho', 'SL', 'Số lô', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Quá hạn', 'Warning', 'Người giải trình', 'Lúc giải trình', 'Lô giải trình']
+  tieuDe(ct, cot2.length, 'Mỗi dòng 1 mã × kho trong 1 loại; nhóm giải trình theo lô thì 1 dòng 1 lô (cột Lô giải trình). Đơn vị: Triệu VNĐ.')
   ct.getRow(4).values = cot2
   dauBang(ct.getRow(4))
   const ds = [...rows].sort(
@@ -228,7 +231,7 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenL
     row.values = [
       tenLoai(x.loai), ten.bu(x.bu), ten.nhom(x.bu, x.nhom_sp), x.ma_bravo, x.ma_ncc || '', x.ten_mat_hang, x.kho, x.so_luong, x.so_lo,
       x.gia_tri, x.noi_dung || 'Chưa giải trình', thang(x.thang_du_kien), t && t < thangNay ? 'Quá hạn' : '', x.canh_bao ? 'Warning' : '', x.nguoi_cap_nhat || '',
-      x.cap_nhat_luc ? new Date(x.cap_nhat_luc) : null,
+      x.cap_nhat_luc ? new Date(x.cap_nhat_luc) : null, tenLo(x.lo),
     ]
     row.getCell(8).numFmt = '#,##0'
     row.getCell(10).numFmt = '#,##0.00'
@@ -242,7 +245,7 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenL
   // ---------- Mã warning: mỗi dòng 1 mã × kho, giá trị theo loại lớn nhất ----------
   if (warning?.length) {
     const wn = wb.addWorksheet('Warning', { views: [{ state: 'frozen', ySplit: 4 }] })
-    const cot3 = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'BU', 'Nhóm SP', 'Kho', 'Loại', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Người giải trình']
+    const cot3 = ['Mã hàng', 'Mã NCC', 'Tên mặt hàng', 'BU', 'Nhóm SP', 'Kho', 'Loại', 'Giá trị (Tr)', 'Giải trình', 'Dự kiến xử lý', 'Người giải trình', 'Lô giải trình']
     tieuDe(wn, cot3.length, 'Mã × kho được tick Warning. Mã thuộc nhiều loại: giá trị lấy loại lớn nhất, không cộng.')
     wn.getRow(4).values = cot3
     dauBang(wn.getRow(4))
@@ -252,15 +255,15 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenL
       const row = wn.getRow(i++)
       row.values = [
         x.ma_bravo, x.ma_ncc || '', x.ten_mat_hang, ten.bu(x.bu), ten.nhom(x.bu, x.nhom_sp), x.kho,
-        g.loais.map((l) => tenLoai(l.loai)).join(', '), g.gt, x.noi_dung || '', thang(x.thang_du_kien), x.nguoi_cap_nhat || '',
+        g.loais.map((l) => tenLoai(l.loai)).join(', '), g.gt, x.noi_dung || '', thang(x.thang_du_kien), x.nguoi_cap_nhat || '', tenLo(x.lo),
       ]
       row.getCell(8).numFmt = '#,##0.00'
       row.getCell(9).alignment = { wrapText: true, vertical: 'top' }
     }
-    for (const [c, w] of [[1, 14], [2, 14], [3, 40], [4, 18], [5, 22], [6, 12], [7, 28], [8, 12], [9, 60], [10, 12], [11, 20]])
+    for (const [c, w] of [[1, 14], [2, 14], [3, 40], [4, 18], [5, 22], [6, 12], [7, 28], [8, 12], [9, 60], [10, 12], [11, 20], [12, 14]])
       wn.getColumn(c).width = w
   }
-  for (const [c, w] of [[1, 16], [2, 18], [3, 22], [4, 14], [5, 14], [6, 40], [7, 12], [8, 10], [9, 8], [10, 12], [11, 60], [12, 12], [13, 10], [14, 10], [15, 20], [16, 16]])
+  for (const [c, w] of [[1, 16], [2, 18], [3, 22], [4, 14], [5, 14], [6, 40], [7, 12], [8, 10], [9, 8], [10, 12], [11, 60], [12, 12], [13, 10], [14, 10], [15, 20], [16, 16], [17, 14]])
     ct.getColumn(c).width = w
 
   const buf = await wb.xlsx.writeBuffer()
