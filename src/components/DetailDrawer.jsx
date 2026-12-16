@@ -12,7 +12,7 @@ const CO_DINH = [
 ]
 const W_CHON = 32 // cột checkbox giải trình, cũng cố định
 const W_CO_DINH = CO_DINH.reduce((s, c) => s + c.w, 0)
-const COT = ['Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển']
+const COT = ['Kho', 'Số lô', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển']
 
 // Tên loại giải trình, vd hsd_6_12t -> 'HSD 6-12 tháng'
 const TEN_LOAI = new Map(NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => [l.key, l.label])))
@@ -242,6 +242,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const [chon, setChon] = useState(() => new Set())
   const [moGt, setMoGt] = useState(false)
   const [chiWarning, setChiWarning] = useState(false)
+  // Chỉ mã × kho chưa giải trình; loại trừ với "Chỉ mã warning" (mã warning luôn đã giải trình)
+  const [chiChuaGt, setChiChuaGt] = useState(false)
   // Bộ lọc mã kho, dòng sản phẩm ('' = tất cả)
   const [locKho, setLocKho] = useState('')
   const [locSp, setLocSp] = useState('')
@@ -293,6 +295,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     return rows.filter(
       (r) =>
         (!chiWarning || laWarning(r)) &&
+        (!chiChuaGt || !coGt || !gt.has(khoaGt(r.ma_bravo, r.warehousecode))) &&
         (!locKho || r.warehousecode === locKho) &&
         (!locSp || (locSp === TRONG ? !r.dong_sp : r.dong_sp === locSp)) &&
         (!s ||
@@ -300,7 +303,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
             (v) => v && v.toLowerCase().includes(s),
           )),
     )
-  }, [rows, q, coGt, gt, chiWarning, locKho, locSp])
+  }, [rows, q, coGt, gt, chiWarning, chiChuaGt, locKho, locSp])
   // Lựa chọn của 2 bộ lọc, lấy từ toàn bộ dòng
   const dsKho = useMemo(() => (rows ? [...new Set(rows.map((r) => r.warehousecode).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })) : []), [rows])
   const dsSp = useMemo(() => (rows ? [...new Set(rows.map((r) => r.dong_sp).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')) : []), [rows])
@@ -448,9 +451,34 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                 title="Chỉ hiện mã × kho có tick Warning trong giải trình"
                 className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-sm ${chiWarning ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-line text-ink2 hover:bg-band'}`}
               >
-                <input type="checkbox" checked={chiWarning} onChange={(e) => setChiWarning(e.target.checked)} className="accent-orange-500" />
+                <input
+                  type="checkbox"
+                  checked={chiWarning}
+                  onChange={(e) => {
+                    setChiWarning(e.target.checked)
+                    if (e.target.checked) setChiChuaGt(false)
+                  }}
+                  className="accent-orange-500"
+                />
                 <AlertTriangle size={13} className="text-orange-500" />
                 Chỉ mã warning ({fmtSo(soWarning)})
+              </label>
+            )}
+            {coGt && (
+              <label
+                title="Chỉ hiện mã × kho chưa có giải trình"
+                className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-sm ${chiChuaGt ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-line text-ink2 hover:bg-band'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={chiChuaGt}
+                  onChange={(e) => {
+                    setChiChuaGt(e.target.checked)
+                    if (e.target.checked) setChiWarning(false)
+                  }}
+                  className="accent-amber-600"
+                />
+                Chỉ mã chưa giải trình ({fmtSo(maTatCa.length - soDaGt)})
               </label>
             )}
             <select
@@ -563,7 +591,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                             </span>
                           </button>
                         </td>
-                        <td colSpan={4} className="px-2 py-1" />
+                        <td colSpan={3} className="px-2 py-1" />
                         <td className="num px-2 py-1 text-right">{fmtSo(nh.so_luong)}</td>
                         <td className="px-2 py-1" />
                         <td className="num px-2 py-1 text-right">{fmtTr3(nh.gia_tri)}</td>
@@ -596,7 +624,6 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                               <td className="sticky z-[1] bg-inherit px-2 py-1 shadow-[inset_-1px_0_0_var(--line)]" style={oCoDinh(2)}>{r.ten_mat_hang}</td>
                               <td className="whitespace-nowrap px-2 py-1">{r.warehousecode}</td>
                               <td className="px-2 py-1">{r.so_lo}</td>
-                              <td className="max-w-[160px] break-all px-2 py-1">{r.serialcode}</td>
                               <td className="whitespace-nowrap px-2 py-1">{r.expirydate}</td>
                               <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
                               <td className="num px-2 py-1 text-right">{r.don_gia == null ? '' : fmtTr3(Number(r.don_gia) / 1e6)}</td>
