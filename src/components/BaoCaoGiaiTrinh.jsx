@@ -356,6 +356,49 @@ function BangWarning({ list, ten, thangNay, onDrill }) {
   )
 }
 
+/** Khối hiển thị: [{ key, title, color, list, con: [{ key, title, color, list }] }] theo cách trình bày. */
+function dungKhoi(list0, cach, loaiHien, ten) {
+  const nhomTheo = (list, f) => {
+    const m = new Map()
+    for (const r of list) {
+      const k = f(r)
+      if (!m.has(k)) m.set(k, [])
+      m.get(k).push(r)
+    }
+    return m
+  }
+  if (cach === 'loai') {
+    const m = nhomTheo(list0, (r) => r.loai)
+    return loaiHien
+      .filter((l) => m.has(l.key))
+      .map((l) => {
+        const list = m.get(l.key)
+        const b = nhomTheo(list, (r) => r.bu)
+        return {
+          key: l.key,
+          title: l.label,
+          color: l.nhom.color,
+          list,
+          con: [...b.entries()]
+            .sort((x, y) => tong(y[1]) - tong(x[1]))
+            .map(([k, v]) => ({ key: `${l.key}|${k}`, title: ten.bu(k), list: v })),
+        }
+      })
+  }
+  const m = nhomTheo(list0, (r) => r.bu)
+  return [...m.entries()]
+    .sort((x, y) => ten.thuTu(x[0]) - ten.thuTu(y[0]))
+    .map(([k, list]) => {
+      const l = nhomTheo(list, (r) => r.loai)
+      return {
+        key: k,
+        title: ten.bu(k),
+        list,
+        con: loaiHien.filter((x) => l.has(x.key)).map((x) => ({ key: `${k}|${x.key}`, title: x.label, color: x.nhom.color, list: l.get(x.key) })),
+      }
+    })
+}
+
 const CACH_XEM = [
   { value: 'loai', label: 'Loại hàng → BU' },
   { value: 'bu', label: 'BU → Loại hàng' },
@@ -368,6 +411,8 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
   const [loai, setLoai] = useState('all')
   const [cach, setCach] = useState('loai')
   const [chiWarning, setChiWarning] = useState(false)
+  // Tab đang mở ở phần tổng hợp (khoá loại hoặc BU)
+  const [tab, setTab] = useState(null)
   const [mo, setMo] = useState(() => new Set())
   const [toanManHinh, setToanManHinh] = useState(false)
 
@@ -409,48 +454,21 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
   )
   const soWarning = useMemo(() => theoBu.filter((r) => r.canh_bao && (loai === 'all' || r.loai === loai)).length, [theoBu, loai])
 
-  // Khối hiển thị: [{ key, title, sub, color, con: [{ key, title, list }] }]
-  const khoi2 = useMemo(() => {
-    const nhomTheo = (list, f) => {
-      const m = new Map()
-      for (const r of list) {
-        const k = f(r)
-        if (!m.has(k)) m.set(k, [])
-        m.get(k).push(r)
-      }
-      return m
-    }
-    if (cach === 'loai') {
-      const m = nhomTheo(loc, (r) => r.loai)
-      return loaiHien
-        .filter((l) => m.has(l.key))
-        .map((l) => {
-          const list = m.get(l.key)
-          const b = nhomTheo(list, (r) => r.bu)
-          return {
-            key: l.key,
-            title: l.label,
-            color: l.nhom.color,
-            list,
-            con: [...b.entries()]
-              .sort((x, y) => tong(y[1]) - tong(x[1]))
-              .map(([k, v]) => ({ key: `${l.key}|${k}`, title: ten.bu(k), list: v })),
-          }
-        })
-    }
-    const m = nhomTheo(loc, (r) => r.bu)
-    return [...m.entries()]
-      .sort((x, y) => ten.thuTu(x[0]) - ten.thuTu(y[0]))
-      .map(([k, list]) => {
-        const l = nhomTheo(list, (r) => r.loai)
-        return {
-          key: k,
-          title: ten.bu(k),
-          list,
-          con: loaiHien.filter((x) => l.has(x.key)).map((x) => ({ key: `${k}|${x.key}`, title: x.label, color: x.nhom.color, list: l.get(x.key) })),
-        }
-      })
-  }, [loc, cach, loaiHien, ten])
+  // Khối hiển thị (theo loại đang chọn ở thẻ): dùng cho xuất Excel
+  const khoi2 = useMemo(() => dungKhoi(loc, cach, loaiHien, ten), [loc, cach, loaiHien, ten])
+  // Tab của phần tổng hợp: trình bày theo loại thì luôn đủ các loại (thẻ KPI chỉ chọn tab),
+  // theo BU thì mỗi BU một tab, trong tab chỉ các loại đang chọn
+  const dsTab = useMemo(
+    () => (cach === 'loai' ? dungKhoi(theoBu.filter((r) => !chiWarning || r.canh_bao), 'loai', DS_LOAI, ten) : khoi2),
+    [cach, theoBu, chiWarning, ten, khoi2],
+  )
+  const tabMuon = cach === 'loai' && loai !== 'all' ? loai : tab
+  const tabHien = dsTab.find((k) => k.key === tabMuon) || dsTab[0]
+  const chonTab = (k) => {
+    setTab(k)
+    // Đang lọc 1 loại bằng thẻ: đổi tab thì đổi luôn loại để thẻ, biểu đồ và tab khớp nhau
+    if (cach === 'loai' && loai !== 'all') setLoai(k)
+  }
 
   // Kế hoạch xử lý theo tháng dự kiến (chỉ mã đã giải trình)
   const keHoach = useMemo(() => {
@@ -598,12 +616,15 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             l={l}
             list={theoBu.filter((r) => r.loai === l.key)}
             chon={loai === l.key}
-            onClick={() => setLoai((cur) => (cur === l.key ? 'all' : l.key))}
+            onClick={() => {
+              setLoai((cur) => (cur === l.key ? 'all' : l.key))
+              setTab(l.key)
+            }}
           />
         ))}
       </div>
       <div className="-mt-2 text-[11px] text-slate-400">
-        Bấm thẻ để chỉ xem 1 loại. Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
+        Bấm thẻ để chỉ xem 1 loại (mở luôn tab của loại đó ở phần tổng hợp). Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -679,47 +700,64 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
         onDrill={drill}
       />
 
-      {khoi2.length === 0 && <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>}
-      {khoi2.map((k) => {
-        const t = tong(k.list)
-        const da = tongDa(k.list)
-        return (
-          <Panel
-            key={k.key}
-            title={
-              <span className="flex items-center gap-1.5">
-                {k.color && <span className="h-2.5 w-2.5 rounded-sm" style={{ background: k.color }} aria-hidden />}
-                {k.title}
-              </span>
-            }
-            subtitle={
-              cach === 'loai'
-                ? `${tr(t)} triệu VNĐ · đã giải trình ${t ? fmtPct(da / t) : '–'} · ${fmtSo(k.con.length)} BU`
-                : k.con.map((c) => `${c.title} ${tr(tong(c.list))} tr`).join(' · ')
-            }
-          >
-            {k.con.map((c) => {
-              const ct = tong(c.list)
-              const cda = tongDa(c.list)
+      {dsTab.length === 0 ? (
+        <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>
+      ) : (
+        <Panel
+          title="Tổng hợp giải trình theo lý do"
+          subtitle={
+            cach === 'loai'
+              ? `${tabHien.title}: ${tr(tong(tabHien.list))} triệu VNĐ · đã giải trình ${tong(tabHien.list) ? fmtPct(tongDa(tabHien.list) / tong(tabHien.list)) : '–'} · ${fmtSo(tabHien.con.length)} BU`
+              : tabHien.con.map((c) => `${c.title} ${tr(tong(c.list))} tr`).join(' · ')
+          }
+        >
+          <div role="tablist" className="flex overflow-x-auto border-b border-slate-200">
+            {dsTab.map((k) => {
+              const t = tong(k.list)
+              const da = tongDa(k.list)
+              const on = k.key === tabHien.key
               return (
-                <div key={c.key} className="border-t border-slate-100 first:border-t-0">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 bg-slate-50/60 px-4 py-2">
-                    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
-                      {c.color && <span className="h-2 w-2 rounded-sm" style={{ background: c.color }} aria-hidden />}
-                      {c.title}
-                    </span>
-                    <span className="num text-[12px] text-slate-600">
-                      <span className="font-semibold text-slate-800">{tr(ct)} tr</span> · đã GT {ct ? fmtPct(cda / ct) : '–'}
-                      {ct - cda >= 0.5 && <span className="text-red-600"> · chưa {tr(ct - cda)} tr</span>}
-                    </span>
-                  </div>
-                  <BangLyDo list={c.list} thangNay={thangNay} mo={mo} onMo={batMo} ten={ten} onDrill={drill} loaiKey={c.key} />
-                </div>
+                <button
+                  key={k.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => chonTab(k.key)}
+                  className={`-mb-px shrink-0 border-b-2 px-4 pb-2 pt-2.5 text-left transition-colors ${on ? 'border-blue-600 bg-blue-50/40' : 'border-transparent hover:bg-slate-50'}`}
+                >
+                  <span className={`flex items-center gap-1.5 whitespace-nowrap text-[13px] ${on ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
+                    {k.color && <span className="h-2 w-2 rounded-sm" style={{ background: k.color }} aria-hidden />}
+                    {k.title}
+                  </span>
+                  <span className="num mt-0.5 block whitespace-nowrap text-[11px] text-slate-400">
+                    {tr(t)} tr · đã GT{' '}
+                    <span className={t - da >= 0.5 ? 'text-red-600' : 'text-emerald-700'}>{t ? fmtPct(da / t) : '–'}</span>
+                  </span>
+                </button>
               )
             })}
-          </Panel>
-        )
-      })}
+          </div>
+          {tabHien.con.map((c) => {
+            const ct = tong(c.list)
+            const cda = tongDa(c.list)
+            return (
+              <div key={c.key} className="border-t border-slate-100 first:border-t-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 bg-slate-50/60 px-4 py-2">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
+                    {c.color && <span className="h-2 w-2 rounded-sm" style={{ background: c.color }} aria-hidden />}
+                    {c.title}
+                  </span>
+                  <span className="num text-[12px] text-slate-600">
+                    <span className="font-semibold text-slate-800">{tr(ct)} tr</span> · đã GT {ct ? fmtPct(cda / ct) : '–'}
+                    {ct - cda >= 0.5 && <span className="text-red-600"> · chưa {tr(ct - cda)} tr</span>}
+                  </span>
+                </div>
+                <BangLyDo list={c.list} thangNay={thangNay} mo={mo} onMo={batMo} ten={ten} onDrill={drill} loaiKey={c.key} />
+              </div>
+            )
+          })}
+        </Panel>
+      )}
     </div>
   )
 }
