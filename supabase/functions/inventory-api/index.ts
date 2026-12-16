@@ -14,6 +14,8 @@
 //        tiêu chuẩn) dùng chung với app Đặt hàng (app_order.app_config 'goi_y'). Sửa chỉ admin; đổi số tháng
 //        đặt mặc định thì tính lại cache usage_indicators.
 //   fn = ds_giai_trinh_he_so / luu_giai_trinh_he_so → giải trình hệ số tồn kho TB theo BU × nhóm SP.
+//   fn = he_so_san_pham → giá trị tồn đang sử dụng theo sản phẩm của 1 nhóm SP (màn giải trình hệ số).
+//   fn = ds_giai_trinh_he_so_sp / luu_giai_trinh_he_so_sp → giải trình hệ số tồn kho theo sản phẩm.
 //   fn = 'lam_moi'  → { ok, token, expiresAt }  cấp lại token 2h (thông tin đọc lại từ shared.users)
 //
 //   product_manager và area_manager chỉ thấy các BU mình phụ trách, đủ mọi nhóm SP của BU đó: BU lấy từ users.bu
@@ -33,10 +35,10 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 const RPC_DOC = new Set([
   "ds_snapshot", "ds_khoi", "ds_thang", "ds_ten_hien_thi", "ds_ton_kho_ky",
   "bao_cao", "thong_tin_snapshot", "chi_tiet", "kiem_tra", "ds_giai_trinh", "tong_hop_giai_trinh",
-  "he_so_tieu_chuan", "ds_giai_trinh_he_so",
+  "he_so_tieu_chuan", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
-const RPC_GHI = new Set(["luu_giai_trinh", "luu_giai_trinh_nhieu_loai", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so"]);
+const RPC_GHI = new Set(["luu_giai_trinh", "luu_giai_trinh_nhieu_loai", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so", "luu_giai_trinh_he_so_sp"]);
 // Role được xem báo cáo; rỗng = mọi tài khoản đang active.
 const ROLE_DUOC_XEM: string[] = [];
 // RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" và nạp file Excel chỉ admin).
@@ -45,7 +47,7 @@ const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["a
 // Role chỉ xem BU mình phụ trách.
 const ROLE_THEO_BU = new Set(["product_manager", "area_manager"]);
 // RPC trả dòng có cột bu: lọc theo BU được xem.
-const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh", "ds_giai_trinh_he_so"]);
+const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp"]);
 const TOKEN_TTL_SEC = 2 * 60 * 60;
 
 const ALLOWED_ORIGINS = ["https://vietmedical-vmed.github.io"];
@@ -114,7 +116,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (buXem && fn === "luu_giai_trinh_he_so" && !buXem.has(chuan(args.p_bu))) {
+    if (buXem && (fn === "luu_giai_trinh_he_so" || fn === "luu_giai_trinh_he_so_sp") && !buXem.has(chuan(args.p_bu))) {
       throw new HttpError(403, "no_permission", "Nhóm SP không thuộc BU bạn phụ trách");
     }
 

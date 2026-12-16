@@ -276,6 +276,42 @@ export const luuGiaiTrinhHeSo = (cycledate, bu, nhomSp, noiDung, thangDuKien, he
     p_he_so_tieu_chuan: heSoTc,
   })
 
+/**
+ * Giải trình hệ số tồn kho theo sản phẩm (migration 0028): Map 'bu|nhom_sp' -> Map(dong_sp -> dòng).
+ * dong_sp '' = các mã chưa có dòng sản phẩm.
+ */
+export async function layGiaiTrinhHeSoSp(cycledate) {
+  const rows = await rpc('ds_giai_trinh_he_so_sp', { p_cycledate: cycledate })
+  const m = new Map()
+  for (const r of rows) {
+    const k = `${r.bu}|${r.nhom_sp}`
+    if (!m.has(k)) m.set(k, new Map())
+    m.get(k).set(r.dong_sp || '', r)
+  }
+  return m
+}
+/** Sản phẩm của 1 nhóm SP, giá trị tồn đang sử dụng (tử số hệ số) lớn trước. */
+export const layHeSoSanPham = async (cycledate, khoi, bu, nhomSp) =>
+  (await rpc('he_so_san_pham', { p_cycledate: cycledate, p_khoi: khoi, p_bu: bu, p_nhom_sp: nhomSp })).map((r) => ({
+    dong_sp: r.dong_sp || '',
+    so_ma: Number(r.so_ma) || 0,
+    so_luong: Number(r.so_luong) || 0,
+    gia_tri: Number(r.gia_tri) || 0,
+  }))
+/** sp: [{ dong_sp, gia_tri }]; nội dung rỗng = xoá; thangDuKien 'YYYY-MM' (bắt buộc khi có nội dung). */
+export const luuGiaiTrinhHeSoSp = (cycledate, bu, nhomSp, sp, noiDung, thangDuKien, heSo, heSoTc) =>
+  rpc('luu_giai_trinh_he_so_sp', {
+    p_cycledate: cycledate,
+    p_bu: bu,
+    p_nhom_sp: nhomSp,
+    p_dong_sp: sp.map((x) => x.dong_sp),
+    p_gia_tri: sp.map((x) => x.gia_tri ?? null),
+    p_noi_dung: noiDung,
+    p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
+    p_he_so: heSo,
+    p_he_so_tieu_chuan: heSoTc,
+  })
+
 /** 'YYYY-MM-DD' -> 'YYYY-MM' (giá trị của input type=month). */
 export const thangInput = (d) => (d ? String(d).slice(0, 7) : '')
 /** 'YYYY-MM-DD' -> 'MM/YYYY' để hiển thị. */

@@ -38,17 +38,17 @@ function OHeSo({ r, hs, onHeSo }) {
   if (!hs || hs.he_so_tc == null) return <td className={`${td} ${MAU.he_so.td}`}>{fmtHs(r.he_so)}</td>
   const click = onHeSo && r.he_so != null
   const title = hs.vuot
-    ? `Hệ số ${fmtHs(r.he_so)} > hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)} · ${hs.gt ? 'đã giải trình' : 'phải giải trình'}`
-    : `Hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)}${hs.gt ? ' · đã giải trình' : ''}`
+    ? `Hệ số ${fmtHs(r.he_so)} > hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)} · ${hs.coGt ? 'đã giải trình' : 'phải giải trình'}`
+    : `Hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)}${hs.coGt ? ' · đã giải trình' : ''}`
   return (
     <td
-      className={`${td} ${hs.vuot ? (hs.gt ? 'font-semibold text-red-600' : 'bg-red-50 font-semibold text-red-600') : MAU.he_so.td} ${click ? 'cursor-pointer hover:underline' : ''}`}
+      className={`${td} ${hs.vuot ? (hs.coGt ? 'font-semibold text-red-600' : 'bg-red-50 font-semibold text-red-600') : MAU.he_so.td} ${click ? 'cursor-pointer hover:underline' : ''}`}
       onClick={click ? () => onHeSo(hs) : undefined}
       title={click ? `${title} · bấm để giải trình` : undefined}
     >
       <span className="inline-flex items-center gap-1">
-        {hs.vuot && !hs.gt && <AlertTriangle size={11} />}
-        {hs.gt && <Check size={11} className="text-emerald-600" />}
+        {hs.vuot && !hs.coGt && <AlertTriangle size={11} />}
+        {hs.coGt && <Check size={11} className="text-emerald-600" />}
         {fmtHs(r.he_so)}
       </span>
     </td>

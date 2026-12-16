@@ -4,7 +4,7 @@ import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
-import { GiaiTrinhHeSoModal, dongHeSo } from './components/HeSoTieuChuan'
+import { GiaiTrinhHeSoDrawer, dongHeSo } from './components/HeSoTieuChuan'
 import Login from './components/Login'
 import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
@@ -15,8 +15,8 @@ import {
   layDanhSachSnapshot,
   layDanhSachThang,
   layGiaiTrinhHeSo,
+  layGiaiTrinhHeSoSp,
   layHeSoTc,
-  luuGiaiTrinhHeSo,
   taiBaoCao,
   thangChuaHet,
 } from './lib/report'
@@ -249,6 +249,8 @@ function Dashboard({ user, onDangXuat }) {
   // Hệ số tồn kho tiêu chuẩn (dùng chung với app Đặt hàng) và giải trình hệ số tồn kho TB của tháng
   const [std, setStd] = useState(null)
   const [gths, setGths] = useState(() => new Map())
+  const [gtsp, setGtsp] = useState(() => new Map())
+  // khoá 'bu|nhom_sp' của nhóm đang mở màn giải trình hệ số (lấy lại dòng mới sau mỗi lần lưu)
   const [heSoMo, setHeSoMo] = useState(null)
   useEffect(() => {
     layHeSoTc()
@@ -257,22 +259,26 @@ function Dashboard({ user, onDangXuat }) {
   }, [nonce])
   useEffect(() => {
     if (!cycledate) return
-    layGiaiTrinhHeSo(cycledate)
-      .then(setGths)
+    Promise.all([layGiaiTrinhHeSo(cycledate), layGiaiTrinhHeSoSp(cycledate)])
+      .then(([a, b]) => {
+        setGths(a)
+        setGtsp(b)
+      })
       .catch((e) => console.error(e))
   }, [cycledate, nonce])
-  const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths), [modelDu, std, gths])
+  const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths, gtsp), [modelDu, std, gths, gtsp])
   const heSoTheo = useMemo(() => new Map(heSoDu.map((d) => [`${d.bu}|${d.nhom_sp}`, d])), [heSoDu])
   const heSoLoc = useMemo(
     () => heSoDu.filter((d) => (locBu === 'all' || d.bu === locBu) && (locNhom === 'all' || d.nhom_sp === locNhom)),
     [heSoDu, locBu, locNhom],
   )
-  const luuHeSo = async (noiDung, thangDk) => {
-    const d = heSoMo
-    await luuGiaiTrinhHeSo(cycledate, d.bu, d.nhom_sp, noiDung, thangDk, d.he_so, d.he_so_tc)
-    setGths(await layGiaiTrinhHeSo(cycledate))
-    setHeSoMo(null)
+  const taiLaiGtHeSo = async () => {
+    const [a, b] = await Promise.all([layGiaiTrinhHeSo(cycledate), layGiaiTrinhHeSoSp(cycledate)])
+    setGths(a)
+    setGtsp(b)
   }
+  const moHeSo = useCallback((d) => setHeSoMo(d.key), [])
+  const heSoDangMo = heSoMo ? heSoTheo.get(heSoMo) : null
 
   const k = view?.model.khoi
   const cb = view?.canhBao
@@ -488,7 +494,7 @@ function Dashboard({ user, onDangXuat }) {
                 phienBan={gtVer + nonce}
                 onDrill={onDrill}
                 heSo={heSoLoc}
-                onHeSo={setHeSoMo}
+                onHeSo={moHeSo}
               />
             ) : tab === 'excel' ? (
               <div className="space-y-4">
@@ -505,7 +511,7 @@ function Dashboard({ user, onDangXuat }) {
                       </span>
                     }
                   >
-                    <ReportTable g={g} onDrill={onDrill} heSo={heSoTheo} onHeSo={setHeSoMo} />
+                    <ReportTable g={g} onDrill={onDrill} heSo={heSoTheo} onHeSo={moHeSo} />
                   </Panel>
                 ))}
               </div>
@@ -538,13 +544,14 @@ function Dashboard({ user, onDangXuat }) {
       </main>
 
       {drill && <DetailDrawer drill={drill} cycledate={cycledate} khoi={khoi} onClose={closeDrill} />}
-      {heSoMo && (
-        <GiaiTrinhHeSoModal
-          d={heSoMo}
+      {heSoDangMo && (
+        <GiaiTrinhHeSoDrawer
+          d={heSoDangMo}
           cycledate={cycledate}
+          khoi={khoi}
           chuaHetThang={thangChuaHet(cycledate)}
           onClose={() => setHeSoMo(null)}
-          onLuu={luuHeSo}
+          onDaLuu={taiLaiGtHeSo}
         />
       )}
     </div>
