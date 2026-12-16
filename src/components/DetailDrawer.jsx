@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { LOAI_GIAI_TRINH, NHOM_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangChuaHet, thangInput } from '../lib/report'
 import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
@@ -11,10 +11,15 @@ const CO_DINH = [
   { ten: 'Tên mặt hàng', w: 260 },
 ]
 const W_CHON = 32 // cột checkbox giải trình, cũng cố định
+const W_CO_DINH = CO_DINH.reduce((s, c) => s + c.w, 0)
 const COT = ['Kho', 'Số lô', 'Serial', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)', 'PL HSD', 'Luân chuyển']
 
 // Tên loại giải trình, vd hsd_6_12t -> 'HSD 6-12 tháng'
 const TEN_LOAI = new Map(NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => [l.key, l.label])))
+
+// Mã không có trong shared.dm_vat_tu (hoặc san_pham trống)
+const KHONG_DONG = '(Chưa có dòng sản phẩm)'
+const TRONG = '__trong__' // giá trị bộ lọc cho nhóm không có dòng sản phẩm
 
 const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
@@ -237,11 +242,19 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const [chon, setChon] = useState(() => new Set())
   const [moGt, setMoGt] = useState(false)
   const [chiWarning, setChiWarning] = useState(false)
+  // Bộ lọc mã kho, dòng sản phẩm ('' = tất cả)
+  const [locKho, setLocKho] = useState('')
+  const [locSp, setLocSp] = useState('')
+  // Dòng sản phẩm đang thu gọn
+  const [dong, setDong] = useState(() => new Set())
 
   useEffect(() => {
     setRows(null)
     setErr(null)
     setChon(new Set())
+    setLocKho('')
+    setLocSp('')
+    setDong(new Set())
     setQ(drill.tim || '')
     layChiTiet({ p_cycledate: cycledate, p_khoi: khoi, p_bu: drill.bu, p_nhom_sp: drill.nhom, p_cot: drill.cot })
       // RPC đã gộp dòng (migration 0014); mã hàng A → Z, các lô cùng mã liền nhau, giá trị lớn trước
@@ -280,12 +293,37 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     return rows.filter(
       (r) =>
         (!chiWarning || laWarning(r)) &&
+        (!locKho || r.warehousecode === locKho) &&
+        (!locSp || (locSp === TRONG ? !r.dong_sp : r.dong_sp === locSp)) &&
         (!s ||
-          [r.ma_bravo, r.ma_ncc, r.ten_mat_hang, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
+          [r.ma_bravo, r.ma_ncc, r.ten_mat_hang, r.dong_sp, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
             (v) => v && v.toLowerCase().includes(s),
           )),
     )
-  }, [rows, q, coGt, gt, chiWarning])
+  }, [rows, q, coGt, gt, chiWarning, locKho, locSp])
+  // Lựa chọn của 2 bộ lọc, lấy từ toàn bộ dòng
+  const dsKho = useMemo(() => (rows ? [...new Set(rows.map((r) => r.warehousecode).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })) : []), [rows])
+  const dsSp = useMemo(() => (rows ? [...new Set(rows.map((r) => r.dong_sp).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')) : []), [rows])
+  const coKhongDong = !!rows?.some((r) => !r.dong_sp)
+  // Gom dòng đang lọc theo dòng sản phẩm (dm_vat_tu.san_pham): nhóm giá trị lớn trước,
+  // nhóm không có dòng SP cuối; trong nhóm giữ thứ tự mã A → Z
+  const nhom = useMemo(() => {
+    const m = new Map()
+    for (const r of loc) {
+      const t = r.dong_sp || ''
+      let g = m.get(t)
+      if (!g) m.set(t, (g = { ten: t, rows: [], so_luong: 0, gia_tri: 0 }))
+      g.rows.push(r)
+      g.so_luong += Number(r.so_luong || 0)
+      g.gia_tri += Number(r.gia_tri || 0)
+    }
+    const out = [...m.values()]
+    for (const g of out) {
+      g.khoa = [...new Set(g.rows.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))]
+      g.soMa = new Set(g.rows.map((r) => r.ma_bravo)).size
+    }
+    return out.sort((a, b) => (a.ten === '') - (b.ten === '') || b.gia_tri - a.gia_tri)
+  }, [loc])
   const tong = loc.reduce((s, r) => s + Number(r.gia_tri || 0), 0)
   const tieuDe = [drill.bu ? drill.buTen || drill.bu : `Khối ${khoi}`, drill.nhom && (drill.nhomTen || drill.nhom), drill.label].filter(Boolean).join(' · ')
 
@@ -301,6 +339,20 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     setChon((cur) => {
       const s = new Set(cur)
       s.has(ma) ? s.delete(ma) : s.add(ma)
+      return s
+    })
+  // Tick dòng sản phẩm: chọn / bỏ mọi mã × kho của dòng đó (trong danh sách đang lọc)
+  const chonNhom = (g) =>
+    setChon((cur) => {
+      const s = new Set(cur)
+      const het = g.khoa.every((m) => s.has(m))
+      for (const m of g.khoa) het ? s.delete(m) : s.add(m)
+      return s
+    })
+  const doiDong = (t) =>
+    setDong((cur) => {
+      const s = new Set(cur)
+      s.has(t) ? s.delete(t) : s.add(t)
       return s
     })
   const chonTatCa = () =>
@@ -381,7 +433,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
             )}
             {gtErr && <div className="text-xs text-bad">Không tải được giải trình: {gtErr}</div>}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {coGt && chon.size > 0 && (
               <button
                 type="button"
@@ -401,10 +453,33 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                 Chỉ mã warning ({fmtSo(soWarning)})
               </label>
             )}
+            <select
+              value={locSp}
+              onChange={(e) => setLocSp(e.target.value)}
+              aria-label="Lọc dòng sản phẩm"
+              className={`max-w-[220px] rounded border px-1.5 py-1 text-sm ${locSp ? 'border-blue-400 bg-blue-50' : 'border-line bg-page'}`}
+            >
+              <option value="">Tất cả sản phẩm</option>
+              {dsSp.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+              {coKhongDong && <option value={TRONG}>{KHONG_DONG}</option>}
+            </select>
+            <select
+              value={locKho}
+              onChange={(e) => setLocKho(e.target.value)}
+              aria-label="Lọc mã kho"
+              className={`max-w-[180px] rounded border px-1.5 py-1 text-sm ${locKho ? 'border-blue-400 bg-blue-50' : 'border-line bg-page'}`}
+            >
+              <option value="">Tất cả kho</option>
+              {dsKho.map((k) => (
+                <option key={k} value={k}>{k}</option>
+              ))}
+            </select>
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={coGt ? 'Tìm mã, mã NCC, tên, kho, lô, giải trình…' : 'Tìm mã, mã NCC, tên, kho, lô…'}
+              placeholder={coGt ? 'Tìm mã, mã NCC, tên, sản phẩm, kho, lô, giải trình…' : 'Tìm mã, mã NCC, tên, sản phẩm, kho, lô…'}
               className="w-56 rounded border border-line bg-page px-2 py-1 text-sm"
             />
             <button
@@ -452,55 +527,106 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                 </tr>
               </thead>
               <tbody>
-                {loc.map((r, i) => {
-                  const k = khoaGt(r.ma_bravo, r.warehousecode)
-                  const daChon = coGt && chon.has(k)
-                  const g = coGt ? gt.get(k) : null
-                  const cb = !!g?.canh_bao
+                {nhom.map((nh) => {
+                  const thuGon = dong.has(nh.ten)
+                  const soChon = coGt ? nh.khoa.filter((m) => chon.has(m)).length : 0
+                  const soGt = coGt ? nh.khoa.filter((m) => gt.has(m)).length : 0
                   return (
-                    <tr
-                      key={i}
-                      title={cb ? 'Mã warning' : undefined}
-                      className={`border-b border-line ${daChon ? 'bg-blue-50' : 'bg-surface hover:bg-band'} ${cb ? 'text-orange-600' : ''}`}
-                    >
-                      {coGt && (
-                        <td className="sticky left-0 z-[1] bg-inherit px-2 py-1 text-center" style={{ width: W_CHON, minWidth: W_CHON }}>
-                          <CheckBox checked={daChon} onChange={() => doiChon(k)} label={`Chọn mã ${r.ma_bravo} kho ${r.warehousecode}`} />
+                    <Fragment key={nh.ten}>
+                      <tr className="border-b border-line bg-[#e8eef8] font-semibold text-slate-800">
+                        {coGt && (
+                          <td className="sticky left-0 z-[1] bg-inherit px-2 py-1 text-center" style={{ width: W_CHON, minWidth: W_CHON }}>
+                            <CheckBox
+                              checked={soChon > 0 && soChon === nh.khoa.length}
+                              indeterminate={soChon > 0 && soChon < nh.khoa.length}
+                              onChange={() => chonNhom(nh)}
+                              label={`Chọn tất cả mã của ${nh.ten || KHONG_DONG}`}
+                            />
+                          </td>
+                        )}
+                        <td
+                          colSpan={CO_DINH.length}
+                          className="sticky z-[1] bg-inherit px-2 py-1 shadow-[inset_-1px_0_0_var(--line)]"
+                          style={{ left: trai[0], width: W_CO_DINH, minWidth: W_CO_DINH, maxWidth: W_CO_DINH }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => doiDong(nh.ten)}
+                            aria-expanded={!thuGon}
+                            title={thuGon ? 'Mở rộng' : 'Thu gọn'}
+                            className="flex w-full items-center gap-1.5 text-left"
+                          >
+                            <span className="w-3 text-slate-500">{thuGon ? '▸' : '▾'}</span>
+                            <span className={`truncate ${nh.ten ? '' : 'italic text-slate-500'}`}>{nh.ten || KHONG_DONG}</span>
+                            <span className="shrink-0 text-[11px] font-normal text-slate-500">
+                              · {fmtSo(nh.soMa)} mã · {fmtSo(nh.rows.length)} dòng
+                            </span>
+                          </button>
                         </td>
-                      )}
-                      <td className="sticky z-[1] truncate bg-inherit px-2 py-1 font-mono" style={oCoDinh(0)} title={r.ma_bravo}>{r.ma_bravo}</td>
-                      <td className="sticky z-[1] truncate bg-inherit px-2 py-1 font-mono" style={oCoDinh(1)} title={r.ma_ncc}>{r.ma_ncc}</td>
-                      <td className="sticky z-[1] bg-inherit px-2 py-1 shadow-[inset_-1px_0_0_var(--line)]" style={oCoDinh(2)}>{r.ten_mat_hang}</td>
-                      <td className="whitespace-nowrap px-2 py-1">{r.warehousecode}</td>
-                      <td className="px-2 py-1">{r.so_lo}</td>
-                      <td className="max-w-[160px] break-all px-2 py-1">{r.serialcode}</td>
-                      <td className="whitespace-nowrap px-2 py-1">{r.expirydate}</td>
-                      <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
-                      <td className="num px-2 py-1 text-right">{r.don_gia == null ? '' : fmtTr3(Number(r.don_gia) / 1e6)}</td>
-                      <td className="num px-2 py-1 text-right font-semibold">{fmtTr3(r.gia_tri)}</td>
-                      <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>
-                      <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>
-                      {coGt && (
-                        <td className="px-2 py-1">
-                          {g ? (
-                            <>
-                              <div className={`whitespace-pre-wrap ${cb ? 'text-orange-600' : 'text-slate-700'}`}>
-                                {cb && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
-                                {g.noi_dung}
-                              </div>
-                              {g.thang_du_kien && (
-                                <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(g.thang_du_kien)}</div>
+                        <td colSpan={4} className="px-2 py-1" />
+                        <td className="num px-2 py-1 text-right">{fmtSo(nh.so_luong)}</td>
+                        <td className="px-2 py-1" />
+                        <td className="num px-2 py-1 text-right">{fmtTr3(nh.gia_tri)}</td>
+                        <td colSpan={2} className="px-2 py-1" />
+                        {coGt && (
+                          <td className={`px-2 py-1 text-[11px] font-normal ${soGt < nh.khoa.length ? 'text-amber-700' : 'text-emerald-700'}`}>
+                            Đã giải trình {fmtSo(soGt)}/{fmtSo(nh.khoa.length)} mã × kho
+                          </td>
+                        )}
+                      </tr>
+                      {!thuGon &&
+                        nh.rows.map((r, i) => {
+                          const k = khoaGt(r.ma_bravo, r.warehousecode)
+                          const daChon = coGt && chon.has(k)
+                          const g = coGt ? gt.get(k) : null
+                          const cb = !!g?.canh_bao
+                          return (
+                            <tr
+                              key={`${nh.ten}|${i}`}
+                              title={cb ? 'Mã warning' : undefined}
+                              className={`border-b border-line ${daChon ? 'bg-blue-50' : 'bg-surface hover:bg-band'} ${cb ? 'text-orange-600' : ''}`}
+                            >
+                              {coGt && (
+                                <td className="sticky left-0 z-[1] bg-inherit px-2 py-1 text-center" style={{ width: W_CHON, minWidth: W_CHON }}>
+                                  <CheckBox checked={daChon} onChange={() => doiChon(k)} label={`Chọn mã ${r.ma_bravo} kho ${r.warehousecode}`} />
+                                </td>
                               )}
-                              <div className="text-[10px] text-slate-400">
-                                {g.nguoi_cap_nhat} · {fmtLuc(g.cap_nhat_luc)}
-                              </div>
-                            </>
-                          ) : (
-                            <span className="text-slate-300">Chưa giải trình</span>
-                          )}
-                        </td>
-                      )}
-                    </tr>
+                              <td className="sticky z-[1] truncate bg-inherit px-2 py-1 font-mono" style={oCoDinh(0)} title={r.ma_bravo}>{r.ma_bravo}</td>
+                              <td className="sticky z-[1] truncate bg-inherit px-2 py-1 font-mono" style={oCoDinh(1)} title={r.ma_ncc}>{r.ma_ncc}</td>
+                              <td className="sticky z-[1] bg-inherit px-2 py-1 shadow-[inset_-1px_0_0_var(--line)]" style={oCoDinh(2)}>{r.ten_mat_hang}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{r.warehousecode}</td>
+                              <td className="px-2 py-1">{r.so_lo}</td>
+                              <td className="max-w-[160px] break-all px-2 py-1">{r.serialcode}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{r.expirydate}</td>
+                              <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
+                              <td className="num px-2 py-1 text-right">{r.don_gia == null ? '' : fmtTr3(Number(r.don_gia) / 1e6)}</td>
+                              <td className="num px-2 py-1 text-right font-semibold">{fmtTr3(r.gia_tri)}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>
+                              {coGt && (
+                                <td className="px-2 py-1">
+                                  {g ? (
+                                    <>
+                                      <div className={`whitespace-pre-wrap ${cb ? 'text-orange-600' : 'text-slate-700'}`}>
+                                        {cb && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
+                                        {g.noi_dung}
+                                      </div>
+                                      {g.thang_du_kien && (
+                                        <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(g.thang_du_kien)}</div>
+                                      )}
+                                      <div className="text-[10px] text-slate-400">
+                                        {g.nguoi_cap_nhat} · {fmtLuc(g.cap_nhat_luc)}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <span className="text-slate-300">Chưa giải trình</span>
+                                  )}
+                                </td>
+                              )}
+                            </tr>
+                          )
+                        })}
+                    </Fragment>
                   )
                 })}
               </tbody>

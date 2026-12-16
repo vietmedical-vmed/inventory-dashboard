@@ -40,6 +40,9 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   lô đó (theo snapshot đang xem); ghi hoặc xoá một bên thì bên kia đổi theo (migration `20261030000017_giai_trinh_lien_ket.sql`).
   Ô tick **Warning** (không bắt buộc) ở popup giải trình đánh dấu mã × kho cần chú ý: dòng lô hiện chữ cam,
   lọc được bằng "Chỉ mã warning" ở chi tiết lô và tab Báo cáo giải trình (cột `canh_bao`, migration `20261030000021_giai_trinh_canh_bao.sql`).
+  Chi tiết lô gom mã theo **dòng sản phẩm** (`shared.dm_vat_tu.san_pham`, bỏ hậu tố ", phải" / ", trái", cột `dong_sp`
+  của RPC `chi_tiet`, migration `20261030000026_chi_tiet_dong_sp.sql`): tick dòng mẹ = chọn mọi mã × kho của dòng đó
+  (trong danh sách đang lọc), bấm tên để thu gọn. Lọc thêm theo dòng sản phẩm và mã kho.
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`
