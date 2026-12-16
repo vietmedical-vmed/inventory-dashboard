@@ -63,9 +63,7 @@ export default function Login({ thongBao, onDangNhap }) {
         onSubmit={submit}
         className="w-full max-w-[360px] rounded-lg border border-slate-200 bg-white p-6 shadow-[0_2px_4px_rgba(0,0,0,0.1),0_8px_16px_rgba(0,0,0,0.1)]"
       >
-        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center rounded-full bg-blue-500 text-base font-bold text-white">
-          TK
-        </div>
+        <img src="logo.png" alt="VietMedical" className="mx-auto mb-5 block h-12" />
         <h1 className="mb-5 text-center text-lg font-bold uppercase text-slate-900">
           {isChange ? 'Đổi mật khẩu' : 'Báo cáo tồn kho'}
         </h1>

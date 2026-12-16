@@ -84,7 +84,7 @@ function TongCard({ k }) {
   return (
     <div className="flex flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5">
       <div className="mb-1.5 flex items-baseline justify-between">
-        <span className="text-[13px] font-semibold text-slate-800">Giá trị tồn</span>
+        <span className="text-[13px] font-semibold text-slate-800">Giá trị tồn - Hàng đang kinh doanh</span>
         <span className="num text-[22px] font-bold text-blue-600">
           {fmtTy(tong)} <span className="text-[13px] font-semibold text-slate-400">tỷ</span>
         </span>
@@ -302,11 +302,11 @@ function Dashboard({ user, onDangXuat }) {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-500 text-sm font-bold text-white">TK</div>
+            <img src="favicon.svg" alt="VietMedical" className="h-11 w-11 shrink-0" />
             <div className="leading-tight">
               <div className="text-base font-bold text-slate-900 md:text-lg">BÁO CÁO TỒN KHO</div>
-              <div className="mt-0.5 text-xs text-slate-500">
-                {khoi ? `Khối ${tenKhoi(khoi)} - Hàng đang kinh doanh` : '…'}
+              <div className="mt-0.5 text-xs text-slate-500" title={user.username}>
+                {user.ho_ten}
               </div>
             </div>
           </div>
@@ -315,9 +315,6 @@ function Dashboard({ user, onDangXuat }) {
               Designed and developed by <span className="font-semibold not-italic text-slate-500">Do Hoang Giang</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="hidden text-[12px] text-slate-500 sm:inline" title={user.username}>
-                {user.ho_ten}
-              </span>
               <button
                 type="button"
                 onClick={() => setNonce((n) => n + 1)}
@@ -325,24 +322,6 @@ function Dashboard({ user, onDangXuat }) {
               >
                 <RefreshCw size={14} />
                 Reload
-              </button>
-              <button
-                type="button"
-                disabled={!view || exporting || tab === 'kiem_tra'}
-                title={tab === 'kiem_tra' ? 'Không có dữ liệu để xuất ở tab này' : 'Xuất Excel phần đang xem'}
-                onClick={async () => {
-                  setExporting(true)
-                  try {
-                    if (tab === 'bao_cao_gt' || tab === 'chi_tiet_gt') await xuatGt.current?.()
-                    else await xuatExcel({ ...view, cycledate, khoi })
-                  } finally {
-                    setExporting(false)
-                  }
-                }}
-                className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 py-1.5 text-[13px] font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
-              >
-                <Download size={14} />
-                {exporting ? 'Đang xuất…' : 'Xuất Excel'}
               </button>
               <button
                 type="button"
@@ -406,6 +385,24 @@ function Dashboard({ user, onDangXuat }) {
               )}
             </>
           )}
+          <button
+            type="button"
+            disabled={!view || exporting || tab === 'kiem_tra'}
+            title={tab === 'kiem_tra' ? 'Không có dữ liệu để xuất ở tab này' : 'Xuất Excel phần đang xem'}
+            onClick={async () => {
+              setExporting(true)
+              try {
+                if (tab === 'bao_cao_gt' || tab === 'chi_tiet_gt') await xuatGt.current?.()
+                else await xuatExcel({ ...view, cycledate, khoi })
+              } finally {
+                setExporting(false)
+              }
+            }}
+            className="ml-auto flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-4 py-1.5 text-[13px] font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download size={14} />
+            {exporting ? 'Đang xuất…' : 'Xuất Excel'}
+          </button>
         </div>
 
         <Tabs
