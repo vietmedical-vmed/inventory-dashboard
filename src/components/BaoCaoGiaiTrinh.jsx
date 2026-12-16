@@ -274,22 +274,18 @@ function gomWarning(list) {
   return [...m.values()].sort((a, b) => b.gt - a.gt)
 }
 
-/** Panel tổng hợp mọi mã × kho có tick Warning trong phạm vi đang lọc. */
-function BangWarning({ list, ten, thangNay, onDrill }) {
-  const ds = useMemo(() => gomWarning(list), [list])
+/** Bảng mọi mã × kho có tick Warning trong phạm vi đang lọc (ds = gomWarning), mở bằng nút ở panel "Cần chú ý". */
+function BangWarning({ ds, ten, thangNay, onDrill }) {
   return (
-    <Panel
-      title={
-        <span className="flex items-center gap-1.5 text-orange-700">
-          <AlertTriangle size={14} /> Mã warning
+    <div className="border-b border-orange-100 bg-orange-50/40">
+      <div className="flex items-center gap-1.5 px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-orange-700">
+        <AlertTriangle size={12} /> Mã warning
+        <span className="font-normal normal-case tracking-normal text-slate-400">
+          {ds.length
+            ? `· ${fmtSo(ds.length)} mã × kho · ${tr(ds.reduce((s, g) => s + g.gt, 0))} tr · giá trị theo loại lớn nhất khi mã thuộc nhiều loại`
+            : '· mã × kho được tick Warning trong popup giải trình'}
         </span>
-      }
-      subtitle={
-        ds.length
-          ? `${fmtSo(ds.length)} mã × kho · ${tr(ds.reduce((s, g) => s + g.gt, 0))} tr · giá trị theo loại lớn nhất khi mã thuộc nhiều loại`
-          : 'Mã × kho được tick Warning trong popup giải trình'
-      }
-    >
+      </div>
       {ds.length === 0 ? (
         <div className="py-6 text-center text-[12px] text-slate-400">Chưa có mã nào được tick Warning.</div>
       ) : (
@@ -353,6 +349,77 @@ function BangWarning({ list, ten, thangNay, onDrill }) {
                       {fmtThang(r.thang_du_kien)}
                       {t && t < thangNay && <div className="text-[10px] font-normal">quá hạn</div>}
                     </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Bảng mọi mã × kho (× lô) chưa giải trình trong phạm vi đang lọc, giá trị lớn trước. */
+function BangChuaGt({ list, ten, onDrill }) {
+  const tongGt = list.reduce((s, r) => s + r.gia_tri, 0)
+  return (
+    <Panel
+      title={<span className="text-red-700">Chưa giải trình</span>}
+      subtitle={
+        list.length
+          ? `${fmtSo(list.length)} dòng (mã × kho trong 1 loại) · ${tr(tongGt)} tr · cộng các loại nên có thể tính trùng lô · bấm để xem lô và giải trình`
+          : 'Mã × kho cần giải trình nhưng chưa có giải trình'
+      }
+    >
+      {list.length === 0 ? (
+        <div className="py-6 text-center text-[12px] text-slate-400">Mọi mã đã được giải trình.</div>
+      ) : (
+        <div className="scroll-shadow max-h-[60vh] overflow-auto">
+          <table className="min-w-full text-[12px]">
+            <thead className="sticky top-0 z-10 bg-slate-50">
+              <tr>
+                <th className={`${TH} w-10 text-right`}>#</th>
+                <th className={`${TH} text-left`}>Mã hàng</th>
+                <th className={`${TH} text-left`}>Mã NCC</th>
+                <th className={`${TH} text-left`}>Tên mặt hàng</th>
+                <th className={`${TH} text-left`}>BU / Nhóm SP</th>
+                <th className={`${TH} text-left`}>Kho</th>
+                <th className={`${TH} text-left`}>Loại</th>
+                <th className={`${TH} whitespace-nowrap text-right`}>SL</th>
+                <th className={`${TH} whitespace-nowrap text-right`}>Giá trị (Tr)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r, i) => {
+                const l = LOAI.get(r.loai)
+                return (
+                  <tr
+                    key={`${r.loai}|${r.bu}|${r.nhom_sp}|${r.ma_bravo}|${r.kho}|${r.lo}`}
+                    onClick={() => onDrill(r)}
+                    title="Bấm để xem lô và giải trình"
+                    className="cursor-pointer border-t border-slate-100 hover:bg-blue-50"
+                  >
+                    <td className="num px-3 py-1.5 text-right text-slate-400">{i + 1}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono">{r.ma_bravo}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono text-slate-500">{r.ma_ncc}</td>
+                    <td className="min-w-[200px] px-3 py-1.5">{r.ten_mat_hang}</td>
+                    <td className="px-3 py-1.5">
+                      <div>{ten.nhom(r.bu, r.nhom_sp)}</div>
+                      <div className="text-[11px] text-slate-400">{ten.bu(r.bu)}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-1.5">
+                      {r.kho}
+                      {r.lo && <span className="text-slate-400"> · lô {tenLo(r.lo)}</span>}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-1.5">
+                      <span className="flex items-center gap-1 text-[11px] text-slate-600">
+                        <span className="h-2 w-2 rounded-sm" style={{ background: l?.nhom.color }} aria-hidden />
+                        {l?.label}
+                      </span>
+                    </td>
+                    <td className="num whitespace-nowrap px-3 py-1.5 text-right">{fmtSo(r.so_luong)}</td>
+                    <td className="num whitespace-nowrap px-3 py-1.5 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
                   </tr>
                 )
               })}
@@ -425,6 +492,8 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
   const [loai, setLoai] = useState('all')
   const [cach, setCach] = useState('loai')
   const [chiWarning, setChiWarning] = useState(false)
+  // Bảng mã warning trong panel "Cần chú ý": chỉ hiện khi bấm nút
+  const [moWarning, setMoWarning] = useState(false)
   // Tab đang mở ở phần tổng hợp (khoá loại hoặc BU)
   const [tab, setTab] = useState(null)
   const [mo, setMo] = useState(() => new Set())
@@ -508,7 +577,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
   // Điểm cần chú ý: chưa giải trình lớn nhất, quá hạn dự kiến lớn nhất
   const chuY = useMemo(
     () => ({
-      chua: loc.filter((r) => !r.noi_dung).sort((a, b) => b.gia_tri - a.gia_tri).slice(0, 10),
+      chua: loc.filter((r) => !r.noi_dung).sort((a, b) => b.gia_tri - a.gia_tri),
       qua: loc
         .filter((r) => r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)
         .sort((a, b) => b.gia_tri - a.gia_tri)
@@ -534,12 +603,16 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
     return [...m.values()]
       .map((g) => {
         const t = tong(g.rows)
-        return { ...g, gt: [...g.khoa.values()].reduce((s, v) => s + v, 0), tyLeDa: t ? tongDa(g.rows) / t : 0, coChua: t - tongDa(g.rows) >= 0.5 }
+        return { ...g, gt: [...g.khoa.values()].reduce((s, v) => s + v, 0), tyLeDa: t ? tongDa(g.rows) / t : 0, coChua: g.rows.some((r) => !r.noi_dung) }
       })
+      // chỉ sản phẩm còn dòng chưa giải trình; giải trình đủ 100% thì không hiện
+      .filter((g) => g.coChua)
       .sort((a, b) => b.gt - a.gt)
       .slice(0, TOP_SP)
   }, [loc, loai])
   const maxSp = topSp[0]?.gt || 0
+  // Mã warning trong phạm vi đang lọc (bảng mở bằng nút ở "Cần chú ý")
+  const dsWarning = useMemo(() => gomWarning(theoBu.filter((r) => loai === 'all' || r.loai === loai)), [theoBu, loai])
 
   // Mở chi tiết lô của 1 sản phẩm: mọi loại (gộp, mỗi lô 1 dòng) hoặc loại đang chọn ở thẻ
   const drillSp = (g) => {
@@ -699,15 +772,32 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
       )}
 
       {chiTiet && (
-        <Panel title="Cần chú ý" subtitle="Sản phẩm giá trị lớn nhất; mã × kho giá trị lớn nhất chưa giải trình, và đã quá tháng dự kiến xử lý">
+        <Panel
+          title="Cần chú ý"
+          subtitle="Sản phẩm giá trị lớn nhất chưa giải trình đủ; mã × kho đã quá tháng dự kiến xử lý"
+          right={
+            <button
+              type="button"
+              onClick={() => setMoWarning((v) => !v)}
+              aria-expanded={moWarning}
+              title={moWarning ? 'Ẩn bảng mã warning' : 'Xem bảng mã × kho có tick Warning'}
+              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-semibold ${moWarning ? 'border-orange-400 bg-orange-100 text-orange-800' : 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'}`}
+            >
+              <AlertTriangle size={13} />
+              Mã warning ({fmtSo(dsWarning.length)})
+              <ChevronRight size={13} className={`transition-transform ${moWarning ? 'rotate-90' : ''}`} />
+            </button>
+          }
+        >
+          {moWarning && <BangWarning ds={dsWarning} ten={ten} thangNay={thangNay} onDrill={drill} />}
           <div className="border-b border-slate-100 px-4 py-2">
             <div className="mb-1 flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Top {TOP_SP} sản phẩm giá trị lớn nhất</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Top {TOP_SP} sản phẩm giá trị lớn nhất chưa giải trình đủ</span>
               <span className="text-[11px] text-slate-400">
                 {loai === 'all' ? 'mọi loại, mỗi lô tính 1 lần' : LOAI.get(loai)?.label} · bấm để xem lô và giải trình
               </span>
             </div>
-            {topSp.length === 0 && <div className="py-3 text-[12px] text-slate-400">Không có.</div>}
+            {topSp.length === 0 && <div className="py-3 text-[12px] text-slate-400">Mọi sản phẩm đã giải trình đủ.</div>}
             {topSp.map((g, i) => (
               <div
                 key={g.ten}
@@ -730,11 +820,8 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
               </div>
             ))}
           </div>
-          <div className="grid gap-x-4 sm:grid-cols-2">
-            {[
-              { k: 'chua', title: 'Chưa giải trình', list: chuY.chua, mau: 'text-red-600' },
-              { k: 'qua', title: 'Quá tháng dự kiến', list: chuY.qua, mau: 'text-amber-700' },
-            ].map((x) => (
+          <div>
+            {[{ k: 'qua', title: 'Quá tháng dự kiến', list: chuY.qua, mau: 'text-amber-700' }].map((x) => (
               <div key={x.k} className="px-4 py-2">
                 <div className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${x.mau}`}>{x.title}</div>
                 {x.list.length === 0 && <div className="py-3 text-[12px] text-slate-400">Không có.</div>}
@@ -787,14 +874,6 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
 
       {!chiTiet && <BangHeSo ds={heSo || []} onMo={onHeSo} />}
 
-      {chiTiet && (
-        <BangWarning
-          list={theoBu.filter((r) => loai === 'all' || r.loai === loai)}
-          ten={ten}
-          thangNay={thangNay}
-          onDrill={drill}
-        />
-      )}
 
       {!chiTiet && (dsTab.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>
@@ -854,6 +933,8 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
           })}
         </Panel>
       ))}
+
+      {chiTiet && <BangChuaGt list={chuY.chua} ten={ten} onDrill={drill} />}
     </div>
   )
 }
