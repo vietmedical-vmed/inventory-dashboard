@@ -4,7 +4,7 @@ import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
-import { GiaiTrinhHeSoModal, dongHeSo } from './components/HeSoSoThangDat'
+import { GiaiTrinhHeSoModal, dongHeSo } from './components/HeSoTieuChuan'
 import Login from './components/Login'
 import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
@@ -15,7 +15,7 @@ import {
   layDanhSachSnapshot,
   layDanhSachThang,
   layGiaiTrinhHeSo,
-  laySoThangDat,
+  layHeSoTc,
   luuGiaiTrinhHeSo,
   taiBaoCao,
   thangChuaHet,
@@ -246,12 +246,12 @@ function Dashboard({ user, onDangXuat }) {
     setGtVer((v) => v + 1)
   }, [])
 
-  // Số tháng đặt (dùng chung với app Đặt hàng) và giải trình hệ số tồn kho TB của tháng
+  // Hệ số tồn kho tiêu chuẩn (dùng chung với app Đặt hàng) và giải trình hệ số tồn kho TB của tháng
   const [std, setStd] = useState(null)
   const [gths, setGths] = useState(() => new Map())
   const [heSoMo, setHeSoMo] = useState(null)
   useEffect(() => {
-    laySoThangDat()
+    layHeSoTc()
       .then(setStd)
       .catch((e) => console.error(e))
   }, [nonce])
@@ -269,7 +269,7 @@ function Dashboard({ user, onDangXuat }) {
   )
   const luuHeSo = async (noiDung, thangDk) => {
     const d = heSoMo
-    await luuGiaiTrinhHeSo(cycledate, d.bu, d.nhom_sp, noiDung, thangDk, d.he_so, d.so_thang_dat)
+    await luuGiaiTrinhHeSo(cycledate, d.bu, d.nhom_sp, noiDung, thangDk, d.he_so, d.he_so_tc)
     setGths(await layGiaiTrinhHeSo(cycledate))
     setHeSoMo(null)
   }

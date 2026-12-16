@@ -180,32 +180,44 @@ export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '', c
   })
 
 /**
- * Số tháng đặt dùng chung với app Đặt hàng (app_order.app_config 'goi_y').
- * Trả { mac_dinh, nhom: Map(nhóm danh mục -> số tháng riêng), map: Map('bu|nhom_sp' -> nhóm danh mục), cua(bu, nhom_sp) }.
- * cua(): { so_thang_dat, nhom_dat (nhóm danh mục hoặc null), rieng (có số riêng) }; nhóm chưa ánh xạ dùng mặc định.
+ * Hệ số tồn kho tiêu chuẩn = số tháng đặt + safety stock (số tháng), cùng công thức và cùng dữ liệu với
+ * app Đặt hàng (app_order.app_config 'goi_y'). Trả { so_thang_dat, safety_stock (mặc định),
+ * nhom: Map(nhóm danh mục -> { so_thang_dat?, safety_stock? }), map: Map('bu|nhom_sp' -> nhóm danh mục), cua(bu, nhom_sp) }.
+ * cua(): { so_thang_dat, safety_stock, he_so_tc, nhom_dat (nhóm danh mục hoặc null) }; nhóm chưa ánh xạ dùng mặc định.
  */
-export function moHinhSoThangDat(raw) {
-  const mac_dinh = Number(raw?.mac_dinh) || 3
-  const nhom = new Map(Object.entries(raw?.nhom || {}).map(([k, v]) => [k, Number(v)]))
+export function moHinhHeSoTc(raw) {
+  const so_thang_dat = Number(raw?.so_thang_dat) || 3
+  const safety_stock = raw?.safety_stock == null ? 1 : Number(raw.safety_stock)
+  const nhom = new Map(Object.entries(raw?.nhom || {}))
   const map = new Map((raw?.map || []).map((r) => [`${r.bu}|${r.nhom_sp}`, r.nhom_san_pham]))
+  const tinh = (nhomDat, sua = {}) => {
+    const g = (nhomDat && nhom.get(nhomDat)) || {}
+    const lay = (k, md) => (sua[k] !== undefined ? sua[k] : g[k] != null ? Number(g[k]) : md)
+    const std = lay('so_thang_dat', so_thang_dat)
+    const ss = lay('safety_stock', safety_stock)
+    return { so_thang_dat: std, safety_stock: ss, he_so_tc: std + ss }
+  }
   return {
-    mac_dinh,
+    so_thang_dat,
+    safety_stock,
     nhom,
     map,
     cua(bu, nhomSp) {
       const nhom_dat = map.get(`${bu}|${nhomSp}`) ?? null
-      const rieng = nhom_dat != null && nhom.has(nhom_dat)
-      return { so_thang_dat: rieng ? nhom.get(nhom_dat) : mac_dinh, nhom_dat, rieng }
+      return { ...tinh(nhom_dat), nhom_dat }
     },
   }
 }
-export const laySoThangDat = async () => moHinhSoThangDat(await rpc('so_thang_dat'))
-/** Chỉ admin. macDinh null = giữ nguyên; nhom: { nhóm danh mục: số | null (bỏ số riêng) }. */
-export const luuSoThangDat = async (macDinh, nhom) =>
-  moHinhSoThangDat(await rpc('luu_so_thang_dat', { p_mac_dinh: macDinh, p_nhom: nhom }))
+export const layHeSoTc = async () => moHinhHeSoTc(await rpc('he_so_tieu_chuan'))
+/**
+ * Chỉ admin. soThangDat / safetyStock: mặc định, null = giữ nguyên.
+ * nhom: { nhóm danh mục: { so_thang_dat?: số | null, safety_stock?: số | null } } (null = bỏ số riêng).
+ */
+export const luuHeSoTc = async (soThangDat, safetyStock, nhom) =>
+  moHinhHeSoTc(await rpc('luu_he_so_tieu_chuan', { p_so_thang_dat: soThangDat, p_safety_stock: safetyStock, p_nhom: nhom }))
 
-/** Hệ số tồn kho TB > số tháng đặt: phải giải trình. */
-export const vuotSoThangDat = (heSo, soThang) => heSo != null && soThang != null && heSo > soThang + 1e-9
+/** Hệ số tồn kho TB > hệ số tiêu chuẩn: phải giải trình. */
+export const vuotHeSoTc = (heSo, tc) => heSo != null && tc != null && heSo > tc + 1e-9
 
 /** Giải trình hệ số tồn kho của tháng chứa snapshot: Map 'bu|nhom_sp' -> dòng. */
 export async function layGiaiTrinhHeSo(cycledate) {
@@ -213,7 +225,7 @@ export async function layGiaiTrinhHeSo(cycledate) {
   return new Map(rows.map((r) => [`${r.bu}|${r.nhom_sp}`, r]))
 }
 /** Nội dung rỗng = xoá; thangDuKien 'YYYY-MM' (bắt buộc khi có nội dung). */
-export const luuGiaiTrinhHeSo = (cycledate, bu, nhomSp, noiDung, thangDuKien, heSo, soThangDat) =>
+export const luuGiaiTrinhHeSo = (cycledate, bu, nhomSp, noiDung, thangDuKien, heSo, heSoTc) =>
   rpc('luu_giai_trinh_he_so', {
     p_cycledate: cycledate,
     p_bu: bu,
@@ -221,7 +233,7 @@ export const luuGiaiTrinhHeSo = (cycledate, bu, nhomSp, noiDung, thangDuKien, he
     p_noi_dung: noiDung,
     p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
     p_he_so: heSo,
-    p_so_thang_dat: soThangDat,
+    p_he_so_tieu_chuan: heSoTc,
   })
 
 /** 'YYYY-MM-DD' -> 'YYYY-MM' (giá trị của input type=month). */

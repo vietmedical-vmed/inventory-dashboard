@@ -4,7 +4,7 @@ import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
 import TienDoBuNhom from './TienDoBuNhom'
-import { BangHeSo } from './HeSoSoThangDat'
+import { BangHeSo } from './HeSoTieuChuan'
 import { AlertTriangle, ChevronRight, FilterSelect, LoadingBlock, Panel, RefreshingBar, TH } from './ui'
 
 // Màn họp: gom giải trình theo nội dung (lý do), không phải bấm từng ô.

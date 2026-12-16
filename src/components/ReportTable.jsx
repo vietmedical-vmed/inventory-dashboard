@@ -35,8 +35,8 @@ function OHeSo({ r, hs, onHeSo }) {
   if (!hs) return <td className={`${td} ${MAU.he_so.td}`}>{fmtHs(r.he_so)}</td>
   const click = onHeSo && r.he_so != null
   const title = hs.vuot
-    ? `Hệ số ${fmtHs(r.he_so)} > hệ số tiêu chuẩn ${fmtThang(hs.so_thang_dat)} · ${hs.gt ? 'đã giải trình' : 'phải giải trình'}`
-    : `Hệ số tiêu chuẩn ${fmtThang(hs.so_thang_dat)}${hs.gt ? ' · đã giải trình' : ''}`
+    ? `Hệ số ${fmtHs(r.he_so)} > hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)} · ${hs.gt ? 'đã giải trình' : 'phải giải trình'}`
+    : `Hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)}${hs.gt ? ' · đã giải trình' : ''}`
   return (
     <td
       className={`${td} ${hs.vuot ? (hs.gt ? 'font-semibold text-red-600' : 'bg-red-50 font-semibold text-red-600') : MAU.he_so.td} ${click ? 'cursor-pointer hover:underline' : ''}`}

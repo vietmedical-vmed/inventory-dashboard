@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fmtThang, luuSoThangDat, thangInput, vuotSoThangDat } from '../lib/report'
+import { fmtThang, luuHeSoTc, thangInput, vuotHeSoTc } from '../lib/report'
 import { fmtHs, fmtSo } from '../lib/format'
 import { AlertTriangle, Badge, Check, Panel, TH, XIcon } from './ui'
 
-// Số tháng đặt (dùng chung với app Đặt hàng) so với hệ số tồn kho TB của từng nhóm SP.
-// Hệ số > số tháng đặt: PM phải giải trình; thấp hơn: giải trình không bắt buộc.
+// Hệ số tồn kho tiêu chuẩn = số tháng đặt + safety stock (dùng chung với app Đặt hàng),
+// so với hệ số tồn kho TB của từng nhóm SP. Hệ số TB > tiêu chuẩn: PM phải giải trình;
+// thấp hơn: giải trình không bắt buộc.
 
 const fmtThangDat = (v) => (v == null ? '–' : `${fmtHs(v).replace(/,00$/, '')}`)
 const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
 
-/** Mỗi nhóm SP của mô hình báo cáo, kèm số tháng đặt, cờ vượt và giải trình (nếu có). */
+/** Mỗi nhóm SP của mô hình báo cáo, kèm hệ số tiêu chuẩn, cờ vượt và giải trình (nếu có). */
 export function dongHeSo(model, std, gths) {
   if (!model || !std) return []
   return model.bus.flatMap((g) =>
@@ -22,7 +23,7 @@ export function dongHeSo(model, std, gths) {
         ten: r.ten,
         he_so: r.he_so,
         ...s,
-        vuot: vuotSoThangDat(r.he_so, s.so_thang_dat),
+        vuot: vuotHeSoTc(r.he_so, s.he_so_tc),
         gt: gths?.get(`${g.bu}|${r.nhom_sp}`) || null,
       }
     }),
@@ -107,12 +108,12 @@ export function GiaiTrinhHeSoModal({ d, cycledate, chuaHetThang, onClose, onLuu 
           </div>
           <div className="rounded-md border border-slate-200 px-2 py-1.5">
             <div className="text-[11px] text-slate-400">Hệ số tồn kho tiêu chuẩn</div>
-            <div className="num text-[18px] font-bold text-slate-800">{fmtThangDat(d.so_thang_dat)}</div>
+            <div className="num text-[18px] font-bold text-slate-800">{fmtThangDat(d.he_so_tc)}</div>
           </div>
           <div className="rounded-md border border-slate-200 px-2 py-1.5">
             <div className="text-[11px] text-slate-400">Chênh lệch</div>
             <div className={`num text-[18px] font-bold ${d.vuot ? 'text-red-600' : 'text-emerald-700'}`}>
-              {d.he_so == null ? '–' : `${d.he_so > d.so_thang_dat ? '+' : ''}${fmtHs(d.he_so - d.so_thang_dat)}`}
+              {d.he_so == null ? '–' : `${d.he_so > d.he_so_tc ? '+' : ''}${fmtHs(d.he_so - d.he_so_tc)}`}
             </div>
           </div>
         </div>
@@ -152,7 +153,7 @@ export function GiaiTrinhHeSoModal({ d, cycledate, chuaHetThang, onClose, onLuu 
         {d.gt && (
           <div className="mt-1 text-[11px] text-slate-400">
             Cập nhật bởi {d.gt.nguoi_cap_nhat || '—'} · {fmtLuc(d.gt.cap_nhat_luc)}
-            {d.gt.he_so != null && ` · lúc đó hệ số ${fmtHs(Number(d.gt.he_so))}, hệ số tiêu chuẩn ${fmtThangDat(Number(d.gt.so_thang_dat))}`}
+            {d.gt.he_so != null && ` · lúc đó hệ số ${fmtHs(Number(d.gt.he_so))}, hệ số tiêu chuẩn ${fmtThangDat(Number(d.gt.he_so_tieu_chuan))}`}
           </div>
         )}
         <div className="mt-1 text-[11px] text-slate-400">Có nội dung thì phải chọn tháng dự kiến. Ctrl+Enter để lưu.</div>
@@ -239,9 +240,11 @@ export function BangHeSo({ ds, onMo }) {
                     <div className="text-[11px] text-slate-400">{d.buTen}</div>
                   </td>
                   <td className={`num px-3 py-1.5 text-right font-semibold ${d.vuot ? 'text-red-600' : 'text-slate-800'}`}>{fmtHs(d.he_so) || '–'}</td>
-                  <td className="num px-3 py-1.5 text-right">{fmtThangDat(d.so_thang_dat)}</td>
+                  <td className="num px-3 py-1.5 text-right" title={`Số tháng đặt ${fmtThangDat(d.so_thang_dat)} + safety stock ${fmtThangDat(d.safety_stock)}`}>
+                    {fmtThangDat(d.he_so_tc)}
+                  </td>
                   <td className={`num px-3 py-1.5 text-right ${d.vuot ? 'text-red-600' : 'text-slate-500'}`}>
-                    {d.he_so == null ? '' : `${d.he_so > d.so_thang_dat ? '+' : ''}${fmtHs(d.he_so - d.so_thang_dat)}`}
+                    {d.he_so == null ? '' : `${d.he_so > d.he_so_tc ? '+' : ''}${fmtHs(d.he_so - d.he_so_tc)}`}
                   </td>
                   <td className="px-3 py-1.5">
                     <TrangThaiHeSo d={d} />
@@ -266,51 +269,74 @@ export function BangHeSo({ ds, onMo }) {
 }
 
 /**
- * Mục "Số tháng đặt" ở tab Kiểm tra dữ liệu: cùng dữ liệu với màn Cấu hình của app Đặt hàng,
- * sửa ở đây thì app Đặt hàng thấy ngay và ngược lại. Ô trống = dùng mặc định.
- * Nhóm báo cáo chưa ánh xạ sang nhóm danh mục (app_inventory.map_nhom) dùng mặc định, không sửa được.
+ * Mục "Hệ số tồn kho tiêu chuẩn" ở tab Kiểm tra dữ liệu: cùng dữ liệu với màn Cấu hình → Công thức gợi ý
+ * của app Đặt hàng, sửa ở đây thì app Đặt hàng thấy ngay và ngược lại. Hệ số tiêu chuẩn = số tháng đặt + safety stock.
+ * Ô trống = dùng mặc định. Nhóm báo cáo chưa ánh xạ sang nhóm danh mục (app_inventory.map_nhom) dùng mặc định, không sửa được.
  */
-export function SoThangDatSection({ ds, std, onDaLuu }) {
-  const [macDinh, setMacDinh] = useState('')
-  // nhóm danh mục -> chuỗi đang nhập
+const KHOA = ['so_thang_dat', 'safety_stock']
+const GIOI_HAN = { so_thang_dat: [1, 36], safety_stock: [0, 12] }
+const hopLe = (k, v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= GIOI_HAN[k][0] && Number(v) <= GIOI_HAN[k][1])
+const so = (v) => (v === '' || v == null ? undefined : Number(v))
+
+export function HeSoTcSection({ ds, std, onDaLuu }) {
+  // mặc định đang nhập: { so_thang_dat, safety_stock } (chuỗi)
+  const [md, setMd] = useState({ so_thang_dat: '', safety_stock: '' })
+  // nhóm danh mục -> { so_thang_dat, safety_stock } (chuỗi, '' = dùng mặc định)
   const [nhap, setNhap] = useState({})
   const [dangLuu, setDangLuu] = useState(false)
   const [msg, setMsg] = useState(null)
 
   const goc = useMemo(() => {
-    if (!std) return { macDinh: '', nhom: {} }
+    if (!std) return { md: { so_thang_dat: '', safety_stock: '' }, nhom: {} }
     const nhom = {}
-    for (const d of ds) if (d.nhom_dat) nhom[d.nhom_dat] = std.nhom.has(d.nhom_dat) ? String(std.nhom.get(d.nhom_dat)) : ''
-    return { macDinh: String(std.mac_dinh), nhom }
+    for (const d of ds) {
+      if (!d.nhom_dat) continue
+      const g = std.nhom.get(d.nhom_dat) || {}
+      nhom[d.nhom_dat] = Object.fromEntries(KHOA.map((k) => [k, g[k] == null ? '' : String(g[k])]))
+    }
+    return { md: { so_thang_dat: String(std.so_thang_dat), safety_stock: String(std.safety_stock) }, nhom }
   }, [ds, std])
 
   // Chỉ nạp lại ô nhập khi giá trị đã lưu đổi (giải trình tải lại không xoá phần đang sửa)
   const gocKhoa = JSON.stringify(goc)
   useEffect(() => {
-    setMacDinh(goc.macDinh)
+    setMd(goc.md)
     setNhap(goc.nhom)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gocKhoa])
 
-  const doiNhom = Object.keys(goc.nhom).filter((k) => (nhap[k] ?? '').trim() !== goc.nhom[k])
-  const doiMacDinh = macDinh.trim() !== goc.macDinh
-  const soDoi = doiNhom.length + (doiMacDinh ? 1 : 0)
-  const md = Number(macDinh) || std?.mac_dinh || 3
-  // Số tháng đặt đang nhập (chưa lưu) để so sánh ngay
-  const soThangCua = (d) => {
-    const v = d.nhom_dat ? (nhap[d.nhom_dat] ?? '').trim() : ''
-    return v !== '' && Number.isFinite(Number(v)) ? Number(v) : md
+  const oNhap = (g, k) => (nhap[g]?.[k] ?? '').trim()
+  const doiMd = KHOA.filter((k) => md[k].trim() !== goc.md[k])
+  const doiNhom = Object.keys(goc.nhom).flatMap((g) => KHOA.filter((k) => oNhap(g, k) !== goc.nhom[g][k]).map((k) => [g, k]))
+  const soDoi = doiMd.length + doiNhom.length
+  const sai =
+    KHOA.some((k) => md[k].trim() === '' || !hopLe(k, md[k].trim())) ||
+    Object.keys(nhap).some((g) => KHOA.some((k) => !hopLe(k, oNhap(g, k))))
+
+  // Hệ số tiêu chuẩn theo số đang nhập (chưa lưu) để so sánh ngay
+  const mdSo = {
+    so_thang_dat: hopLe('so_thang_dat', md.so_thang_dat.trim()) && md.so_thang_dat.trim() !== '' ? Number(md.so_thang_dat) : std?.so_thang_dat ?? 3,
+    safety_stock: hopLe('safety_stock', md.safety_stock.trim()) && md.safety_stock.trim() !== '' ? Number(md.safety_stock) : std?.safety_stock ?? 1,
   }
-  const hopLe = (v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 1 && Number(v) <= 36)
-  const sai = !hopLe(macDinh.trim()) || macDinh.trim() === '' || Object.values(nhap).some((v) => !hopLe((v ?? '').trim()))
+  const tcCua = (d) => {
+    const lay = (k) => (d.nhom_dat && so(oNhap(d.nhom_dat, k)) !== undefined && hopLe(k, oNhap(d.nhom_dat, k)) ? Number(oNhap(d.nhom_dat, k)) : mdSo[k])
+    const st = lay('so_thang_dat')
+    const ss = lay('safety_stock')
+    return { st, ss, tc: st + ss }
+  }
 
   const luu = async () => {
-    if (sai) return setMsg({ loi: true, text: 'Số tháng đặt phải từ 1 đến 36.' })
+    if (sai) return setMsg({ loi: true, text: 'Số tháng đặt phải từ 1 đến 36, safety stock từ 0 đến 12.' })
     setDangLuu(true)
     setMsg(null)
     try {
-      const nhom = Object.fromEntries(doiNhom.map((k) => [k, (nhap[k] ?? '').trim() === '' ? null : Number(nhap[k])]))
-      const moi = await luuSoThangDat(doiMacDinh ? Number(macDinh) : null, nhom)
+      const nhom = {}
+      for (const [g, k] of doiNhom) (nhom[g] ||= {})[k] = oNhap(g, k) === '' ? null : Number(oNhap(g, k))
+      const moi = await luuHeSoTc(
+        doiMd.includes('so_thang_dat') ? Number(md.so_thang_dat) : null,
+        doiMd.includes('safety_stock') ? Number(md.safety_stock) : null,
+        nhom,
+      )
       onDaLuu(moi)
       setMsg({ text: `Đã lưu lúc ${new Date().toLocaleTimeString('vi-VN')}. App Đặt hàng dùng số mới khi mở lại tab Chi tiết.` })
     } catch (e) {
@@ -328,28 +354,37 @@ export function SoThangDatSection({ ds, std, onDaLuu }) {
     }
     return [...m.values()]
   }, [ds])
-  const soVuot = ds.filter((d) => vuotSoThangDat(d.he_so, soThangCua(d))).length
 
-  if (!std) return <div className="px-4 py-4 text-center text-[13px] text-slate-400">Đang tải số tháng đặt…</div>
+  if (!std) return <div className="px-4 py-4 text-center text-[13px] text-slate-400">Đang tải hệ số tồn kho tiêu chuẩn…</div>
+
+  const soVuot = ds.filter((d) => vuotHeSoTc(d.he_so, tcCua(d).tc)).length
+  const oMd = (k, label, step, min, max) => (
+    <label className="flex items-center gap-2 font-medium text-slate-700">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={md[k]}
+        onChange={(e) => setMd((cur) => ({ ...cur, [k]: e.target.value }))}
+        aria-label={`${label} mặc định`}
+        className={`w-20 rounded-md border px-2 py-1 text-[13px] outline-none focus:border-blue-500 ${doiMd.includes(k) ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}
+      />
+    </label>
+  )
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-4 py-2 text-[13px]">
-        <label className="flex items-center gap-2 font-medium text-slate-700">
-          Số tháng đặt mặc định
-          <input
-            type="number"
-            min="1"
-            max="36"
-            step="1"
-            value={macDinh}
-            onChange={(e) => setMacDinh(e.target.value)}
-            aria-label="Số tháng đặt mặc định"
-            className={`w-20 rounded-md border px-2 py-1 text-[13px] outline-none focus:border-blue-500 ${doiMacDinh ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}
-          />
-        </label>
+        <span className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">Mặc định</span>
+        {oMd('so_thang_dat', 'Số tháng đặt', '1', '1', '36')}
+        {oMd('safety_stock', 'Safety stock (tháng)', '0.5', '0', '12')}
+        <span className="text-[13px] text-slate-600">
+          = hệ số tiêu chuẩn <span className="num font-semibold text-slate-800">{fmtThangDat(mdSo.so_thang_dat + mdSo.safety_stock)}</span>
+        </span>
         <span className="text-[12px] text-slate-500">
-          {soVuot ? <span className="text-red-600">{soVuot} nhóm có hệ số vượt số tháng đặt</span> : 'Không nhóm nào có hệ số vượt số tháng đặt'}
+          {soVuot ? <span className="text-red-600">{soVuot} nhóm có hệ số TB vượt hệ số tiêu chuẩn</span> : 'Không nhóm nào có hệ số TB vượt hệ số tiêu chuẩn'}
         </span>
       </div>
       <div className="scroll-shadow max-h-[480px] overflow-auto">
@@ -359,21 +394,24 @@ export function SoThangDatSection({ ds, std, onDaLuu }) {
               <th className={TH}>Nhóm SP (báo cáo tồn kho)</th>
               <th className={TH}>Nhóm SP (app Đặt hàng)</th>
               <th className={`${TH} text-right`}>Số tháng đặt</th>
+              <th className={`${TH} text-right`}>Safety stock (tháng)</th>
+              <th className={`${TH} text-right`}>Hệ số tiêu chuẩn</th>
               <th className={`${TH} text-right`}>Hệ số tồn kho TB</th>
               <th className={TH}>So sánh</th>
             </tr>
           </thead>
           <tbody>
             {theoBu.map((b) => (
-              <FragmentBu key={b.bu} b={b} nhap={nhap} goc={goc} md={md} setNhap={setNhap} soThangCua={soThangCua} />
+              <FragmentBu key={b.bu} b={b} nhap={nhap} goc={goc} mdSo={mdSo} setNhap={setNhap} tcCua={tcCua} />
             ))}
           </tbody>
         </table>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
-        <p className="text-[11px] text-slate-400">
-          Dùng chung với màn Cấu hình → Công thức gợi ý của app Đặt hàng. Ô trống = dùng mặc định. Nhóm chưa ánh xạ sang danh
-          mục (app_inventory.map_nhom) dùng mặc định. Hệ số tồn kho TB lớn hơn số tháng đặt: PM phải giải trình.
+        <p className="max-w-3xl text-[11px] text-slate-400">
+          Dùng chung với màn Cấu hình → Công thức gợi ý của app Đặt hàng. Hệ số tiêu chuẩn = số tháng đặt + safety stock.
+          Ô trống = dùng mặc định. Nhóm chưa ánh xạ sang danh mục (app_inventory.map_nhom) dùng mặc định. Hệ số tồn kho TB
+          lớn hơn hệ số tiêu chuẩn: PM phải giải trình.
         </p>
         <div className="flex items-center gap-2">
           {msg && <span className={`text-[12px] ${msg.loi ? 'text-red-600' : 'text-emerald-700'}`}>{msg.text}</span>}
@@ -381,7 +419,7 @@ export function SoThangDatSection({ ds, std, onDaLuu }) {
             <button
               type="button"
               onClick={() => {
-                setMacDinh(goc.macDinh)
+                setMd(goc.md)
                 setNhap(goc.nhom)
                 setMsg(null)
               }}
@@ -404,49 +442,52 @@ export function SoThangDatSection({ ds, std, onDaLuu }) {
   )
 }
 
-function FragmentBu({ b, nhap, goc, md, setNhap, soThangCua }) {
+function FragmentBu({ b, nhap, goc, mdSo, setNhap, tcCua }) {
+  const oSo = (d, k, step, min, max, label) => {
+    const v = nhap[d.nhom_dat]?.[k] ?? ''
+    const doi = v.trim() !== goc.nhom[d.nhom_dat]?.[k]
+    return (
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={v}
+        placeholder={fmtThangDat(mdSo[k])}
+        onChange={(e) => setNhap((cur) => ({ ...cur, [d.nhom_dat]: { ...cur[d.nhom_dat], [k]: e.target.value } }))}
+        aria-label={`${label} — ${d.nhom_dat}`}
+        className={`w-20 rounded-md border px-2 py-0.5 text-right text-[13px] outline-none focus:border-blue-500 ${doi ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}
+      />
+    )
+  }
   return (
     <>
       <tr className="bg-slate-100/70">
-        <td colSpan={5} className="px-3 py-1 text-[12px] font-semibold text-slate-700">
+        <td colSpan={7} className="px-3 py-1 text-[12px] font-semibold text-slate-700">
           {b.ten}
         </td>
       </tr>
       {b.list.map((d) => {
-        const v = d.nhom_dat ? (nhap[d.nhom_dat] ?? '') : ''
-        const doi = d.nhom_dat && v.trim() !== goc.nhom[d.nhom_dat]
-        const st = soThangCua(d)
-        const vuot = vuotSoThangDat(d.he_so, st)
+        const { st, ss, tc } = tcCua(d)
+        const vuot = vuotHeSoTc(d.he_so, tc)
         return (
           <tr key={d.nhom_sp} className="border-t border-slate-100 text-slate-700 hover:bg-blue-50/40">
             <td className="px-3 py-1.5 pl-6">{d.ten}</td>
             <td className="px-3 py-1.5 text-slate-500">{d.nhom_dat || <span className="text-[12px] italic text-slate-400">chưa ánh xạ</span>}</td>
             <td className="px-3 py-1 text-right">
-              {d.nhom_dat ? (
-                <input
-                  type="number"
-                  min="1"
-                  max="36"
-                  step="1"
-                  value={v}
-                  placeholder={String(md)}
-                  onChange={(e) => setNhap((cur) => ({ ...cur, [d.nhom_dat]: e.target.value }))}
-                  aria-label={`Số tháng đặt — ${d.nhom_dat}`}
-                  className={`w-20 rounded-md border px-2 py-0.5 text-right text-[13px] outline-none focus:border-blue-500 ${doi ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}
-                />
-              ) : (
-                <span className="num text-slate-400" title="Dùng mặc định">
-                  {fmtThangDat(md)}
-                </span>
-              )}
+              {d.nhom_dat ? oSo(d, 'so_thang_dat', '1', '1', '36', 'Số tháng đặt') : <span className="num text-slate-400" title="Dùng mặc định">{fmtThangDat(st)}</span>}
             </td>
+            <td className="px-3 py-1 text-right">
+              {d.nhom_dat ? oSo(d, 'safety_stock', '0.5', '0', '12', 'Safety stock') : <span className="num text-slate-400" title="Dùng mặc định">{fmtThangDat(ss)}</span>}
+            </td>
+            <td className="num px-3 py-1.5 text-right font-semibold text-slate-800">{fmtThangDat(tc)}</td>
             <td className={`num px-3 py-1.5 text-right ${vuot ? 'font-semibold text-red-600' : ''}`}>{fmtHs(d.he_so) || '–'}</td>
             <td className="px-3 py-1.5">
               {d.he_so == null ? (
                 <span className="text-[11px] text-slate-400">chưa có GV bán</span>
               ) : vuot ? (
                 <span className="flex items-center gap-1 text-[12px] text-red-600">
-                  <AlertTriangle size={12} /> vượt {fmtHs(d.he_so - st)} · phải giải trình
+                  <AlertTriangle size={12} /> vượt {fmtHs(d.he_so - tc)} · phải giải trình
                   {d.gt && <Badge tone="green">đã GT</Badge>}
                 </span>
               ) : (

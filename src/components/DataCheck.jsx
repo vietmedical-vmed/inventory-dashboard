@@ -4,7 +4,7 @@ import { fmtSo, fmtTr } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { Badge, ChevronRight, Download, LoadingBlock, TH, Upload } from './ui'
 import NapExcel from './NapExcel'
-import { SoThangDatSection } from './HeSoSoThangDat'
+import { HeSoTcSection } from './HeSoTieuChuan'
 
 // Màn kiểm tra dữ liệu chia 3 nhóm, đọc từ trên xuống:
 //   1. Nguồn dữ liệu: đã nạp đủ chưa (snapshot, master, GV bán, chốt kỳ)
@@ -508,10 +508,10 @@ export default function DataCheck({ cycledate, khoi, onDaNap, heSo, std, onDaLuu
 
       <Nhom
         so={4}
-        title="Số tháng đặt theo nhóm SP"
-        note="Dùng chung với app Đặt hàng: sửa ở app nào thì app kia thấy ngay. So với hệ số tồn kho TB của snapshot này."
+        title="Hệ số tồn kho tiêu chuẩn theo nhóm SP"
+        note="Hệ số tiêu chuẩn = số tháng đặt + safety stock, dùng chung với app Đặt hàng: sửa ở app nào thì app kia thấy ngay. So với hệ số tồn kho TB của snapshot này."
       >
-        <SoThangDatSection ds={heSo || []} std={std} onDaLuu={onDaLuuStd} />
+        <HeSoTcSection ds={heSo || []} std={std} onDaLuu={onDaLuuStd} />
       </Nhom>
 
       {nap && (
