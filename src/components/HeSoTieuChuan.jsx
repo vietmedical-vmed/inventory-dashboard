@@ -602,7 +602,7 @@ export function BangHeSo({ ds, onMo }) {
     b.rows.sort((x, y) => (x.he_so_tc == null) - (y.he_so_tc == null) || (y.he_so ?? -Infinity) - (x.he_so ?? -Infinity))
   return (
     <Panel
-      title="Hệ số tồn kho TB so với hệ số tiêu chuẩn"
+      title="Hệ số tồn kho TB"
       subtitle={
         vuot.length
           ? `${fmtSo(vuot.length)}/${fmtSo(coTc)} nhóm có hệ số vượt hệ số tiêu chuẩn · đã giải trình ${daGt}/${vuot.length}${coTc < ds.length ? ` · ${ds.length - coTc} nhóm chưa ánh xạ không áp dụng` : ''}`
@@ -638,7 +638,7 @@ export function BangHeSo({ ds, onMo }) {
                 return (
                   <Fragment key={b.bu}>
                     <tr className="border-t border-slate-200 bg-[#e8eef8] font-semibold text-slate-800">
-                      <td className="px-3 py-1.5">
+                      <td className="whitespace-nowrap px-3 py-1.5">
                         {b.ten}
                         <span className="ml-1.5 text-[11px] font-normal text-slate-500">· {fmtSo(b.rows.length)} nhóm</span>
                       </td>
@@ -658,7 +658,7 @@ export function BangHeSo({ ds, onMo }) {
                       title={d.he_so != null && d.he_so_tc != null ? (d.vuot ? 'Bấm để giải trình (bắt buộc)' : 'Bấm để giải trình (không bắt buộc)') : undefined}
                       className={`border-t border-slate-100 align-top ${d.he_so != null && d.he_so_tc != null ? 'cursor-pointer hover:bg-blue-50' : ''} ${d.vuot && !d.coGt ? 'bg-red-50/60' : ''}`}
                     >
-                      <td className="py-1.5 pl-6 pr-3">
+                      <td className="whitespace-nowrap py-1.5 pl-6 pr-3">
                         <div className="text-slate-800">{d.ten}</div>
                       </td>
                       <td className={`num px-3 py-1.5 text-right font-semibold ${d.vuot ? 'text-red-600' : 'text-slate-800'}`}>{fmtHs(d.he_so) || '–'}</td>

@@ -152,7 +152,7 @@ export default function TienDoBuNhom({ rows, loaiHien, ten, onDrill }) {
 
   return (
     <Panel
-      title="Tiến độ theo BU / nhóm SP"
+      title="Tiến độ giải trình"
       right={
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect label="Sắp xếp" value={sapXep} options={SAP_XEP} onChange={setSapXep} />
