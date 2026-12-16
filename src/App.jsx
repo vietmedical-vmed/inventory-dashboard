@@ -4,10 +4,22 @@ import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
+import { GiaiTrinhHeSoModal, dongHeSo } from './components/HeSoSoThangDat'
 import Login from './components/Login'
 import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
-import { fmtNgay, kyMacDinh, layDanhSachKhoi, layDanhSachSnapshot, layDanhSachThang, taiBaoCao } from './lib/report'
+import {
+  fmtNgay,
+  kyMacDinh,
+  layDanhSachKhoi,
+  layDanhSachSnapshot,
+  layDanhSachThang,
+  layGiaiTrinhHeSo,
+  laySoThangDat,
+  luuGiaiTrinhHeSo,
+  taiBaoCao,
+  thangChuaHet,
+} from './lib/report'
 import { canhBaoTonDong, dungMoHinh } from './lib/model'
 import { fmtHs, fmtPct, fmtSo, fmtTr, fmtTy } from './lib/format'
 import { xuatExcel } from './lib/exportExcel'
@@ -164,17 +176,19 @@ function Dashboard({ user, onDangXuat }) {
       .finally(() => setLoading(false))
   }, [cycledate, khoi, snapshots])
 
+  // Mô hình đủ mọi BU (không theo bộ lọc)
+  const modelDu = useMemo(() => (data ? dungMoHinh(data.rows, data.periods, data.ten) : null), [data])
   // Danh sách BU / nhóm SP cho bộ lọc, theo thứ tự báo cáo
   const dsBu = useMemo(
     () =>
-      data
-        ? dungMoHinh(data.rows, data.periods, data.ten).bus.map((g) => ({
+      modelDu
+        ? modelDu.bus.map((g) => ({
             bu: g.bu,
             ten: g.ten,
             nhom: g.nhom.map((r) => ({ nhom: r.nhom_sp, ten: r.ten })),
           }))
         : [],
-    [data],
+    [modelDu],
   )
   // BU / nhóm SP đang lọc không còn trong tháng mới thì bỏ lọc
   useEffect(() => {
@@ -231,6 +245,34 @@ function Dashboard({ user, onDangXuat }) {
     setDrill(null)
     setGtVer((v) => v + 1)
   }, [])
+
+  // Số tháng đặt (dùng chung với app Đặt hàng) và giải trình hệ số tồn kho TB của tháng
+  const [std, setStd] = useState(null)
+  const [gths, setGths] = useState(() => new Map())
+  const [heSoMo, setHeSoMo] = useState(null)
+  useEffect(() => {
+    laySoThangDat()
+      .then(setStd)
+      .catch((e) => console.error(e))
+  }, [nonce])
+  useEffect(() => {
+    if (!cycledate) return
+    layGiaiTrinhHeSo(cycledate)
+      .then(setGths)
+      .catch((e) => console.error(e))
+  }, [cycledate, nonce])
+  const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths), [modelDu, std, gths])
+  const heSoTheo = useMemo(() => new Map(heSoDu.map((d) => [`${d.bu}|${d.nhom_sp}`, d])), [heSoDu])
+  const heSoLoc = useMemo(
+    () => heSoDu.filter((d) => (locBu === 'all' || d.bu === locBu) && (locNhom === 'all' || d.nhom_sp === locNhom)),
+    [heSoDu, locBu, locNhom],
+  )
+  const luuHeSo = async (noiDung, thangDk) => {
+    const d = heSoMo
+    await luuGiaiTrinhHeSo(cycledate, d.bu, d.nhom_sp, noiDung, thangDk, d.he_so, d.so_thang_dat)
+    setGths(await layGiaiTrinhHeSo(cycledate))
+    setHeSoMo(null)
+  }
 
   const k = view?.model.khoi
   const cb = view?.canhBao
@@ -425,7 +467,14 @@ function Dashboard({ user, onDangXuat }) {
             )}
 
             {tab === 'kiem_tra' ? (
-              <DataCheck cycledate={cycledate} khoi={khoi} onDaNap={() => setNonce((n) => n + 1)} />
+              <DataCheck
+                cycledate={cycledate}
+                khoi={khoi}
+                onDaNap={() => setNonce((n) => n + 1)}
+                heSo={heSoDu}
+                std={std}
+                onDaLuuStd={setStd}
+              />
             ) : tab === 'bao_cao_gt' ? (
               <BaoCaoGiaiTrinh
                 cycledate={cycledate}
@@ -438,6 +487,8 @@ function Dashboard({ user, onDangXuat }) {
                 xuatRef={xuatGt}
                 phienBan={gtVer + nonce}
                 onDrill={onDrill}
+                heSo={heSoLoc}
+                onHeSo={setHeSoMo}
               />
             ) : tab === 'excel' ? (
               <div className="space-y-4">
@@ -449,11 +500,12 @@ function Dashboard({ user, onDangXuat }) {
                     right={
                       <span className="text-[11px] text-slate-400">
                         Đơn vị: triệu VNĐ · bấm ô số để xem chi tiết lô ·{' '}
-                        <span className={`${MAU_GIAI_TRINH} font-semibold`}>số phải giải trình</span>
+                        <span className={`${MAU_GIAI_TRINH} font-semibold`}>số phải giải trình</span> ·{' '}
+                        <span className="font-semibold text-red-600">hệ số vượt hệ số tiêu chuẩn</span>
                       </span>
                     }
                   >
-                    <ReportTable g={g} onDrill={onDrill} />
+                    <ReportTable g={g} onDrill={onDrill} heSo={heSoTheo} onHeSo={setHeSoMo} />
                   </Panel>
                 ))}
               </div>
@@ -486,6 +538,15 @@ function Dashboard({ user, onDangXuat }) {
       </main>
 
       {drill && <DetailDrawer drill={drill} cycledate={cycledate} khoi={khoi} onClose={closeDrill} />}
+      {heSoMo && (
+        <GiaiTrinhHeSoModal
+          d={heSoMo}
+          cycledate={cycledate}
+          chuaHetThang={thangChuaHet(cycledate)}
+          onClose={() => setHeSoMo(null)}
+          onLuu={luuHeSo}
+        />
+      )}
     </div>
   )
 }

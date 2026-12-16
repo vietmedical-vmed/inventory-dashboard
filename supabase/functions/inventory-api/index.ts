@@ -9,6 +9,9 @@
 //        kiem_tra chỉ admin (RPC_ROLE), role khác nhận 403 no_permission.
 //   fn = luu_giai_trinh → ghi giải trình theo mã Bravo; p_nguoi do server điền từ token.
 //   fn = nap_excel → nạp file báo cáo Excel đã đọc trên trình duyệt (p_ghi=false: chỉ xem trước). Chỉ admin.
+//   fn = so_thang_dat / luu_so_thang_dat → đọc / sửa số tháng đặt dùng chung với app Đặt hàng
+//        (app_order.app_config 'goi_y'). Sửa chỉ admin; đổi mặc định thì tính lại cache usage_indicators.
+//   fn = ds_giai_trinh_he_so / luu_giai_trinh_he_so → giải trình hệ số tồn kho TB theo BU × nhóm SP.
 //   fn = 'lam_moi'  → { ok, token, expiresAt }  cấp lại token 2h (thông tin đọc lại từ shared.users)
 //
 //   product_manager và area_manager chỉ thấy các BU mình phụ trách, đủ mọi nhóm SP của BU đó: BU lấy từ users.bu
@@ -28,18 +31,19 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 const RPC_DOC = new Set([
   "ds_snapshot", "ds_khoi", "ds_thang", "ds_ten_hien_thi", "ds_ton_kho_ky",
   "bao_cao", "thong_tin_snapshot", "chi_tiet", "kiem_tra", "ds_giai_trinh", "tong_hop_giai_trinh",
+  "so_thang_dat", "ds_giai_trinh_he_so",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
-const RPC_GHI = new Set(["luu_giai_trinh", "nap_excel"]);
+const RPC_GHI = new Set(["luu_giai_trinh", "nap_excel", "luu_so_thang_dat", "luu_giai_trinh_he_so"]);
 // Role được xem báo cáo; rỗng = mọi tài khoản đang active.
 const ROLE_DUOC_XEM: string[] = [];
 // RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" và nạp file Excel chỉ admin).
 // Giải trình: thêm role vào luu_giai_trinh để giới hạn người được ghi (chưa khai = mọi tài khoản active).
-const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["admin"] };
+const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["admin"], luu_so_thang_dat: ["admin"] };
 // Role chỉ xem BU mình phụ trách.
 const ROLE_THEO_BU = new Set(["product_manager", "area_manager"]);
 // RPC trả dòng có cột bu: lọc theo BU được xem.
-const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh"]);
+const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh", "ds_giai_trinh_he_so"]);
 const TOKEN_TTL_SEC = 2 * 60 * 60;
 
 const ALLOWED_ORIGINS = ["https://vietmedical-vmed.github.io"];
@@ -96,7 +100,8 @@ Deno.serve(async (req) => {
       throw new HttpError(403, "no_permission", fn === "kiem_tra" ? "Chỉ admin được xem kiểm tra dữ liệu" : "Tài khoản không có quyền thực hiện thao tác này");
     }
     const args = body.args && typeof body.args === "object" ? { ...body.args as Record<string, unknown> } : {};
-    if (RPC_GHI.has(fn)) args.p_nguoi = user.ho_va_ten || user.username;
+    // Log cấu hình của app Đặt hàng ghi username, giữ cùng cách
+    if (RPC_GHI.has(fn)) args.p_nguoi = fn === "luu_so_thang_dat" ? user.username : user.ho_va_ten || user.username;
     const buXem = await buDuocXem(db, user);
 
     if (buXem && fn === "luu_giai_trinh") {
@@ -107,8 +112,16 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (buXem && fn === "luu_giai_trinh_he_so" && !buXem.has(chuan(args.p_bu))) {
+      throw new HttpError(403, "no_permission", "Nhóm SP không thuộc BU bạn phụ trách");
+    }
+
     const { data, error } = await db.schema("app_inventory").rpc(fn, args);
     if (error) throw new HttpError(400, "rpc_error", error.message);
+    // Số tháng đặt mặc định quyết định số tháng KH trong cache chỉ số của app Đặt hàng (như saveConfig bên đó)
+    if (fn === "luu_so_thang_dat" && args.p_mac_dinh != null) {
+      try { await db.rpc("refresh_usage_indicators"); } catch (e) { console.error("refresh_usage_indicators", e); }
+    }
     if (!buXem || !Array.isArray(data)) return json({ ok: true, data });
 
     let rows = data as Record<string, unknown>[];

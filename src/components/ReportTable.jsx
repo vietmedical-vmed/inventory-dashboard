@@ -1,5 +1,6 @@
 import { COT_CLC, COT_HSD, COT_XAU, LOAI_GIAI_TRINH } from '../lib/report'
 import { fmtHs, fmtPct, fmtTr } from '../lib/format'
+import { AlertTriangle, Check } from './ui'
 
 // Cột giá trị kỳ này (có drill-down), theo thứ tự trong file Excel
 const COT_SO = [
@@ -27,7 +28,31 @@ const th = 'border border-white/30 px-2 py-1.5 font-semibold text-white text-[11
 const tdl = 'border border-slate-200 px-3 py-1.5 whitespace-nowrap text-left'
 const td = 'border border-slate-200 px-2 py-1.5 text-right num whitespace-nowrap'
 
-function DongSo({ r, drill, onDrill }) {
+const fmtThang = (v) => fmtHs(v).replace(/,00$/, '')
+
+/** Ô hệ số tồn kho của nhóm SP: đỏ khi vượt số tháng đặt (phải giải trình), bấm để giải trình. */
+function OHeSo({ r, hs, onHeSo }) {
+  if (!hs) return <td className={`${td} ${MAU.he_so.td}`}>{fmtHs(r.he_so)}</td>
+  const click = onHeSo && r.he_so != null
+  const title = hs.vuot
+    ? `Hệ số ${fmtHs(r.he_so)} > hệ số tiêu chuẩn ${fmtThang(hs.so_thang_dat)} · ${hs.gt ? 'đã giải trình' : 'phải giải trình'}`
+    : `Hệ số tiêu chuẩn ${fmtThang(hs.so_thang_dat)}${hs.gt ? ' · đã giải trình' : ''}`
+  return (
+    <td
+      className={`${td} ${hs.vuot ? (hs.gt ? 'font-semibold text-red-600' : 'bg-red-50 font-semibold text-red-600') : MAU.he_so.td} ${click ? 'cursor-pointer hover:underline' : ''}`}
+      onClick={click ? () => onHeSo(hs) : undefined}
+      title={click ? `${title} · bấm để giải trình` : undefined}
+    >
+      <span className="inline-flex items-center gap-1">
+        {hs.vuot && !hs.gt && <AlertTriangle size={11} />}
+        {hs.gt && <Check size={11} className="text-emerald-600" />}
+        {fmtHs(r.he_so)}
+      </span>
+    </td>
+  )
+}
+
+function DongSo({ r, drill, onDrill, hs, onHeSo }) {
   return (
     <>
       {COT_SO.map((c) => {
@@ -46,13 +71,13 @@ function DongSo({ r, drill, onDrill }) {
         )
       })}
       <td className={td}>{fmtTr(r.gv_ban_tb)}</td>
-      <td className={`${td} ${MAU.he_so.td}`}>{fmtHs(r.he_so)}</td>
+      <OHeSo r={r} hs={hs} onHeSo={onHeSo} />
     </>
   )
 }
 
 /** Bảng bố cục Excel cho 1 BU: các nhóm SP + Tổng + Tỷ trọng. */
-export default function ReportTable({ g, onDrill }) {
+export default function ReportTable({ g, onDrill, heSo, onHeSo }) {
   const t = g.tong
   return (
     <div className="scroll-shadow overflow-x-auto">
@@ -82,7 +107,13 @@ export default function ReportTable({ g, onDrill }) {
               <td className={`${tdl} sticky left-0 ${i % 2 ? 'bg-[#f8f9fa]' : 'bg-white'}`}>
                 {r.ten}
               </td>
-              <DongSo r={r} drill={{ bu: g.bu, nhom: r.nhom_sp, buTen: g.ten, nhomTen: r.ten }} onDrill={onDrill} />
+              <DongSo
+                r={r}
+                drill={{ bu: g.bu, nhom: r.nhom_sp, buTen: g.ten, nhomTen: r.ten }}
+                onDrill={onDrill}
+                hs={heSo?.get(`${g.bu}|${r.nhom_sp}`)}
+                onHeSo={onHeSo}
+              />
             </tr>
           ))}
           <tr className="bg-blue-50 font-bold text-slate-900">

@@ -179,6 +179,51 @@ export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '', c
     p_canh_bao: !!canhBao,
   })
 
+/**
+ * Số tháng đặt dùng chung với app Đặt hàng (app_order.app_config 'goi_y').
+ * Trả { mac_dinh, nhom: Map(nhóm danh mục -> số tháng riêng), map: Map('bu|nhom_sp' -> nhóm danh mục), cua(bu, nhom_sp) }.
+ * cua(): { so_thang_dat, nhom_dat (nhóm danh mục hoặc null), rieng (có số riêng) }; nhóm chưa ánh xạ dùng mặc định.
+ */
+export function moHinhSoThangDat(raw) {
+  const mac_dinh = Number(raw?.mac_dinh) || 3
+  const nhom = new Map(Object.entries(raw?.nhom || {}).map(([k, v]) => [k, Number(v)]))
+  const map = new Map((raw?.map || []).map((r) => [`${r.bu}|${r.nhom_sp}`, r.nhom_san_pham]))
+  return {
+    mac_dinh,
+    nhom,
+    map,
+    cua(bu, nhomSp) {
+      const nhom_dat = map.get(`${bu}|${nhomSp}`) ?? null
+      const rieng = nhom_dat != null && nhom.has(nhom_dat)
+      return { so_thang_dat: rieng ? nhom.get(nhom_dat) : mac_dinh, nhom_dat, rieng }
+    },
+  }
+}
+export const laySoThangDat = async () => moHinhSoThangDat(await rpc('so_thang_dat'))
+/** Chỉ admin. macDinh null = giữ nguyên; nhom: { nhóm danh mục: số | null (bỏ số riêng) }. */
+export const luuSoThangDat = async (macDinh, nhom) =>
+  moHinhSoThangDat(await rpc('luu_so_thang_dat', { p_mac_dinh: macDinh, p_nhom: nhom }))
+
+/** Hệ số tồn kho TB > số tháng đặt: phải giải trình. */
+export const vuotSoThangDat = (heSo, soThang) => heSo != null && soThang != null && heSo > soThang + 1e-9
+
+/** Giải trình hệ số tồn kho của tháng chứa snapshot: Map 'bu|nhom_sp' -> dòng. */
+export async function layGiaiTrinhHeSo(cycledate) {
+  const rows = await rpc('ds_giai_trinh_he_so', { p_cycledate: cycledate })
+  return new Map(rows.map((r) => [`${r.bu}|${r.nhom_sp}`, r]))
+}
+/** Nội dung rỗng = xoá; thangDuKien 'YYYY-MM' (bắt buộc khi có nội dung). */
+export const luuGiaiTrinhHeSo = (cycledate, bu, nhomSp, noiDung, thangDuKien, heSo, soThangDat) =>
+  rpc('luu_giai_trinh_he_so', {
+    p_cycledate: cycledate,
+    p_bu: bu,
+    p_nhom_sp: nhomSp,
+    p_noi_dung: noiDung,
+    p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
+    p_he_so: heSo,
+    p_so_thang_dat: soThangDat,
+  })
+
 /** 'YYYY-MM-DD' -> 'YYYY-MM' (giá trị của input type=month). */
 export const thangInput = (d) => (d ? String(d).slice(0, 7) : '')
 /** 'YYYY-MM-DD' -> 'MM/YYYY' để hiển thị. */

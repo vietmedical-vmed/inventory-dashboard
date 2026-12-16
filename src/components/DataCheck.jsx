@@ -4,6 +4,7 @@ import { fmtSo, fmtTr } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { Badge, ChevronRight, Download, LoadingBlock, TH, Upload } from './ui'
 import NapExcel from './NapExcel'
+import { SoThangDatSection } from './HeSoSoThangDat'
 
 // Màn kiểm tra dữ liệu chia 3 nhóm, đọc từ trên xuống:
 //   1. Nguồn dữ liệu: đã nạp đủ chưa (snapshot, master, GV bán, chốt kỳ)
@@ -156,7 +157,7 @@ const coChu = (s, ...vals) => !s || vals.some((v) => v && String(v).toLowerCase(
 // Thứ tự phân loại kho theo cột "PL kho" của file tài chính
 const PL_KHO = ['Đạt', 'Gửi', 'Kiểm tra', 'Hết hạn', 'Hủy']
 
-export default function DataCheck({ cycledate, khoi, onDaNap }) {
+export default function DataCheck({ cycledate, khoi, onDaNap, heSo, std, onDaLuuStd }) {
   const [nap, setNap] = useState(false)
   const [ver, setVer] = useState(0)
   const [d, setD] = useState(null)
@@ -503,6 +504,14 @@ export default function DataCheck({ cycledate, khoi, onDaNap }) {
         <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400">
           Phân loại theo đuôi mã kho: GU = Gửi, HH = Hết hạn, HU = Hủy, có chữ KT (KT, 22KT, KT-CTCH) = Kiểm tra, còn lại = Đạt.
         </p>
+      </Nhom>
+
+      <Nhom
+        so={4}
+        title="Số tháng đặt theo nhóm SP"
+        note="Dùng chung với app Đặt hàng: sửa ở app nào thì app kia thấy ngay. So với hệ số tồn kho TB của snapshot này."
+      >
+        <SoThangDatSection ds={heSo || []} std={std} onDaLuu={onDaLuuStd} />
       </Nhom>
 
       {nap && (

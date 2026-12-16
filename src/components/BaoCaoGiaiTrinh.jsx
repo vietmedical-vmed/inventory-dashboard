@@ -4,6 +4,7 @@ import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
 import TienDoBuNhom from './TienDoBuNhom'
+import { BangHeSo } from './HeSoSoThangDat'
 import { AlertTriangle, ChevronRight, FilterSelect, LoadingBlock, Panel, RefreshingBar, TH } from './ui'
 
 // Màn họp: gom giải trình theo nội dung (lý do), không phải bấm từng ô.
@@ -360,7 +361,7 @@ const CACH_XEM = [
   { value: 'bu', label: 'BU → Loại hàng' },
 ]
 
-export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill }) {
+export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill, heSo, onHeSo }) {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -668,6 +669,8 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
           })
         }
       />
+
+      <BangHeSo ds={heSo || []} onMo={onHeSo} />
 
       <BangWarning
         list={theoBu.filter((r) => loai === 'all' || r.loai === loai)}

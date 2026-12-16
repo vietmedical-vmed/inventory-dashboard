@@ -40,6 +40,16 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   lô đó (theo snapshot đang xem); ghi hoặc xoá một bên thì bên kia đổi theo (migration `20261030000017_giai_trinh_lien_ket.sql`).
   Ô tick **Warning** (không bắt buộc) ở popup giải trình đánh dấu mã × kho cần chú ý: dòng lô hiện chữ cam,
   lọc được bằng "Chỉ mã warning" ở chi tiết lô và tab Báo cáo giải trình (cột `canh_bao`, migration `20261030000021_giai_trinh_canh_bao.sql`).
+- **Số tháng đặt / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`): số tháng đặt theo nhóm SP lấy từ
+  `app_order.app_config` (key `goi_y`, cùng chỗ với màn Cấu hình → Công thức gợi ý của app Đặt hàng), nên sửa ở app nào
+  thì app kia thấy ngay. Tab "Kiểm tra dữ liệu" (admin) có mục 4 để sửa số mặc định và số riêng của từng nhóm
+  (RPC `luu_so_thang_dat`, chỉ admin; ghi thêm `order_config_log` như app Đặt hàng, đổi mặc định thì tính lại
+  `usage_indicators`). Nhóm báo cáo đổi sang nhóm danh mục qua `map_nhom`; nhóm chưa ánh xạ dùng mặc định.
+  Với PM, số tháng đặt hiện với tên "Hệ số tồn kho tiêu chuẩn". Ở bảng Tổng quan, hệ số tồn kho TB lớn hơn hệ số
+  tiêu chuẩn hiện đỏ và PM phải giải trình (bấm ô hệ số). Thấp hơn vẫn giải trình được nhưng không bắt buộc. Nội dung
+  và tháng dự kiến đều bắt buộc khi ghi (migration `20261030000024_giai_trinh_he_so_thang_du_kien.sql`). Giải trình lưu ở
+  `app_inventory.giai_trinh_he_so` theo tháng × BU × nhóm SP; tab Báo cáo giải trình có bảng "Hệ số tồn kho TB so với
+  hệ số tiêu chuẩn".
 - Tab **Tiến độ giải trình** (RPC `tong_hop_giai_trinh`, migration `20261030000008_tong_hop_giai_trinh.sql`):
   thẻ tiến độ theo loại hàng (cận date, hết date / hỏng, chậm luân chuyển; bấm thẻ để lọc), bảng đã/tổng mã theo
   BU / nhóm SP × loại (bấm ô mở drawer để giải trình) và danh sách mã chưa / đã giải trình, tải CSV được.
