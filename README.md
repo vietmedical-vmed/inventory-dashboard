@@ -57,6 +57,9 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   `luu_giai_trinh_lo`; tài khoản khác thấy ô tick bị khoá. Lô chưa có giải trình riêng dùng giải trình chung mã × kho
   (dòng `so_lo = ''`, ghi trước khi đổi). `tong_hop_giai_trinh` tách dòng theo lô (cột `lo`), báo cáo và Excel hiện số
   lô. Đổi nhóm thì sửa `app_inventory._nhom_gt_theo_lo()` (migration `20261030000030_giai_trinh_theo_lo.sql`).
+  Bảng chi tiết mã theo lý do có cột HSD (sớm nhất – muộn nhất khi các lô khác HSD); nhóm cận date thêm PL luân
+  chuyển, nhóm chậm luân chuyển thêm PL HSD, hết date / hỏng có cả 2 (cột `hsd_min`, `hsd_max`, `pl_hsd`, `pl_ton`
+  của `tong_hop_giai_trinh`, migration `20261030000031_tong_hop_hsd_pl.sql`).
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`

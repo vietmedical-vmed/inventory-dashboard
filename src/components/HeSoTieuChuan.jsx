@@ -27,6 +27,8 @@ export function dongHeSo(model, std, gths, gtsp) {
         key: k,
         bu: g.bu,
         buTen: g.ten,
+        // hệ số tồn kho TB cả BU (dòng mẹ ở bảng hệ số)
+        buHeSo: g.tong?.he_so ?? null,
         nhom_sp: r.nhom_sp,
         ten: r.ten,
         he_so: r.he_so,
@@ -588,6 +590,16 @@ export function BangHeSo({ ds, onMo }) {
   const coTc = ds.filter((d) => d.he_so_tc != null).length
   const daGt = vuot.filter((d) => d.coGt).length
   const hien = chiVuot ? vuot : ds
+  // Gom theo BU (giữ thứ tự BU của mô hình): dòng mẹ BU ở trên các dòng nhóm SP
+  const theoBu = []
+  for (const d of hien) {
+    let b = theoBu[theoBu.length - 1]
+    if (!b || b.bu !== d.bu) theoBu.push((b = { bu: d.bu, ten: d.buTen, he_so: d.buHeSo, rows: [] }))
+    b.rows.push(d)
+  }
+  // Trong BU: hệ số tồn kho TB cao xuống thấp; nhóm chưa ánh xạ (không có hệ số tiêu chuẩn) xếp cuối
+  for (const b of theoBu)
+    b.rows.sort((x, y) => (x.he_so_tc == null) - (y.he_so_tc == null) || (y.he_so ?? -Infinity) - (x.he_so ?? -Infinity))
   return (
     <Panel
       title="Hệ số tồn kho TB so với hệ số tiêu chuẩn"
@@ -620,33 +632,54 @@ export function BangHeSo({ ds, onMo }) {
               </tr>
             </thead>
             <tbody>
-              {hien.map((d) => (
-                <tr
-                  key={`${d.bu}|${d.nhom_sp}`}
-                  onClick={() => d.he_so != null && d.he_so_tc != null && onMo(d)}
-                  title={d.he_so != null && d.he_so_tc != null ? (d.vuot ? 'Bấm để giải trình (bắt buộc)' : 'Bấm để giải trình (không bắt buộc)') : undefined}
-                  className={`border-t border-slate-100 align-top ${d.he_so != null && d.he_so_tc != null ? 'cursor-pointer hover:bg-blue-50' : ''} ${d.vuot && !d.coGt ? 'bg-red-50/60' : ''}`}
-                >
-                  <td className="px-3 py-1.5">
-                    <div className="text-slate-800">{d.ten}</div>
-                    <div className="text-[11px] text-slate-400">{d.buTen}</div>
-                  </td>
-                  <td className={`num px-3 py-1.5 text-right font-semibold ${d.vuot ? 'text-red-600' : 'text-slate-800'}`}>{fmtHs(d.he_so) || '–'}</td>
-                  <td className="num px-3 py-1.5 text-right" title={`Số tháng đặt ${fmtThangDat(d.so_thang_dat)} + safety stock ${fmtThangDat(d.safety_stock)}`}>
-                    {fmtThangDat(d.he_so_tc)}
-                  </td>
-                  <td className={`num px-3 py-1.5 text-right ${d.vuot ? 'text-red-600' : 'text-slate-500'}`}>
-                    {d.he_so == null || d.he_so_tc == null ? '' : `${d.he_so > d.he_so_tc ? '+' : ''}${fmtHs(d.he_so - d.he_so_tc)}`}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <TrangThaiHeSo d={d} />
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <TomTatGt d={d} />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-blue-700">{fmtThang(thangDkCua(d))}</td>
-                </tr>
-              ))}
+              {theoBu.map((b) => {
+                const bv = b.rows.filter((d) => d.vuot)
+                const bDa = bv.filter((d) => d.coGt).length
+                return (
+                  <Fragment key={b.bu}>
+                    <tr className="border-t border-slate-200 bg-[#e8eef8] font-semibold text-slate-800">
+                      <td className="px-3 py-1.5">
+                        {b.ten}
+                        <span className="ml-1.5 text-[11px] font-normal text-slate-500">· {fmtSo(b.rows.length)} nhóm</span>
+                      </td>
+                      <td className="num px-3 py-1.5 text-right" title="Hệ số tồn kho TB cả BU">{fmtHs(b.he_so) || '–'}</td>
+                      <td colSpan={2} className="px-3 py-1.5" />
+                      <td
+                        colSpan={3}
+                        className={`px-3 py-1.5 text-[11px] font-normal ${bv.length ? (bDa < bv.length ? 'text-red-600' : 'text-emerald-700') : 'text-slate-500'}`}
+                      >
+                        {bv.length ? `${fmtSo(bv.length)} nhóm vượt · đã giải trình ${bDa}/${bv.length}` : 'Không nhóm nào vượt'}
+                      </td>
+                    </tr>
+                  {b.rows.map((d) => (
+                    <tr
+                      key={`${d.bu}|${d.nhom_sp}`}
+                      onClick={() => d.he_so != null && d.he_so_tc != null && onMo(d)}
+                      title={d.he_so != null && d.he_so_tc != null ? (d.vuot ? 'Bấm để giải trình (bắt buộc)' : 'Bấm để giải trình (không bắt buộc)') : undefined}
+                      className={`border-t border-slate-100 align-top ${d.he_so != null && d.he_so_tc != null ? 'cursor-pointer hover:bg-blue-50' : ''} ${d.vuot && !d.coGt ? 'bg-red-50/60' : ''}`}
+                    >
+                      <td className="py-1.5 pl-6 pr-3">
+                        <div className="text-slate-800">{d.ten}</div>
+                      </td>
+                      <td className={`num px-3 py-1.5 text-right font-semibold ${d.vuot ? 'text-red-600' : 'text-slate-800'}`}>{fmtHs(d.he_so) || '–'}</td>
+                      <td className="num px-3 py-1.5 text-right" title={`Số tháng đặt ${fmtThangDat(d.so_thang_dat)} + safety stock ${fmtThangDat(d.safety_stock)}`}>
+                        {fmtThangDat(d.he_so_tc)}
+                      </td>
+                      <td className={`num px-3 py-1.5 text-right ${d.vuot ? 'text-red-600' : 'text-slate-500'}`}>
+                        {d.he_so == null || d.he_so_tc == null ? '' : `${d.he_so > d.he_so_tc ? '+' : ''}${fmtHs(d.he_so - d.he_so_tc)}`}
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <TrangThaiHeSo d={d} />
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <TomTatGt d={d} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-blue-700">{fmtThang(thangDkCua(d))}</td>
+                    </tr>
+                  ))}
+                  </Fragment>
+                )
+              })}
             </tbody>
           </table>
         </div>

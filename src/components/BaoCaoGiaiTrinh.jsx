@@ -161,7 +161,17 @@ function BangLyDo({ list, thangNay, mo, onMo, ten, onDrill, loaiKey }) {
   )
 }
 
+// Cột thêm ở bảng mã theo lý do: HSD luôn có; nhóm cận date thêm PL luân chuyển, nhóm chậm luân chuyển
+// thêm PL HSD, hết date / hỏng thêm cả 2
+const CAN_DATE = new Set(['hsd_6_12t', 'hsd_duoi_6t', 'het_han'])
+const CHAM_LC = new Set(['clc_tren_24t', 'clc_tren_12t', 'het_han'])
+const fmtNgay = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '')
+// HSD của dòng mã × kho: một ngày, hoặc sớm nhất – muộn nhất khi các lô khác HSD (migration 0031)
+const fmtHsd = (r) => (!r.hsd_min ? '' : r.hsd_min === r.hsd_max ? fmtNgay(r.hsd_min) : `${fmtNgay(r.hsd_min)} – ${fmtNgay(r.hsd_max)}`)
+
 function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
+  const coPlTon = g.rows.some((r) => CAN_DATE.has(r.loai))
+  const coPlHsd = g.rows.some((r) => CHAM_LC.has(r.loai))
   const duKien = g.thangs.length === 0 ? '' : g.thangs.length === 1 ? fmtYm(g.thangs[0]) : `${fmtYm(g.thangs[0])} – ${fmtYm(g.thangs.at(-1))}`
   return (
     <>
@@ -209,6 +219,9 @@ function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
                   <th className="px-2 py-1 font-semibold">Tên mặt hàng</th>
                   <th className="px-2 py-1 font-semibold">Nhóm SP</th>
                   <th className="px-2 py-1 font-semibold">Kho</th>
+                  <th className="px-2 py-1 font-semibold">HSD</th>
+                  {coPlHsd && <th className="px-2 py-1 font-semibold">PL HSD</th>}
+                  {coPlTon && <th className="px-2 py-1 font-semibold">PL Luân chuyển</th>}
                   <th className="px-2 py-1 text-right font-semibold">SL</th>
                   <th className="px-2 py-1 text-right font-semibold">Giá trị (Tr)</th>
                   <th className="px-2 py-1 font-semibold">Dự kiến</th>
@@ -233,6 +246,9 @@ function FragmentLyDo({ g, t, chua, dangMo, onMo, ten, onDrill, thangNay }) {
                       {r.kho}
                       {r.lo && <span className="text-slate-400"> · lô {tenLo(r.lo)}</span>}
                     </td>
+                    <td className="whitespace-nowrap px-2 py-1">{fmtHsd(r)}</td>
+                    {coPlHsd && <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>}
+                    {coPlTon && <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>}
                     <td className="num px-2 py-1 text-right">{fmtSo(r.so_luong)}</td>
                     <td className="num px-2 py-1 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
                     <td className={`whitespace-nowrap px-2 py-1 ${thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay ? 'text-red-600' : 'text-blue-700'}`}>
