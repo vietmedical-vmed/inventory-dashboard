@@ -422,6 +422,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
             r.warehousecode,
             r.so_lo,
             r.serialcode,
+            r.giay_phep,
+            r.don_vi_gp,
             ...(coGt ? gtCua(khoaGt(r.ma_bravo, r.warehousecode)).map((x) => x.g?.noi_dung) : []),
           ].some((v) => v && v.toLowerCase().includes(s))),
     )
@@ -451,6 +453,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     return out.sort((a, b) => (a.ten === '') - (b.ten === '') || b.gia_tri - a.gia_tri)
   }, [loc])
   const tong = loc.reduce((s, r) => s + Number(r.gia_tri || 0), 0)
+  // Giấy phép GPNK / ĐKLH và đơn vị sở hữu từ app_inventory.dm_dklh: chỉ nhóm của PM CTCH1 (co_giay_phep, migration 0029)
+  const coGp = !!rows?.some((r) => r.co_giay_phep)
+  const cotHien = [...COT, ...(gop ? ['Loại'] : []), ...(coGp ? ['Loại GP', 'Giấy phép (GPNK/ĐKLH)', 'Đơn vị sở hữu GP'] : [])]
   const tieuDe = [
     drill.bu ? drill.buTen || drill.bu : `Khối ${khoi}`,
     drill.nhom && (drill.nhomTen || drill.nhom),
@@ -694,7 +699,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                       {c.ten}
                     </th>
                   ))}
-                  {(gop ? [...COT, 'Loại'] : COT).map((h) => (
+                  {cotHien.map((h) => (
                     <th key={h} className="whitespace-nowrap border-b border-line px-2 py-1.5 font-semibold">{h}</th>
                   ))}
                   {coGt && <th className="min-w-[260px] border-b border-line px-2 py-1.5 font-semibold">Giải trình</th>}
@@ -741,7 +746,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                         <td className="num px-2 py-1 text-right">{fmtSo(nh.so_luong)}</td>
                         <td className="px-2 py-1" />
                         <td className="num px-2 py-1 text-right">{fmtTr3(nh.gia_tri)}</td>
-                        <td colSpan={gop ? 3 : 2} className="px-2 py-1" />
+                        <td colSpan={2 + (gop ? 1 : 0) + (coGp ? 3 : 0)} className="px-2 py-1" />
                         {coGt && (
                           <td className={`px-2 py-1 text-[11px] font-normal ${soGt < nh.khoa.length ? 'text-amber-700' : 'text-emerald-700'}`}>
                             Đã giải trình {fmtSo(soGt)}/{fmtSo(nh.khoa.length)} mã × kho
@@ -785,6 +790,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                                   </div>
                                 </td>
                               )}
+                              {coGp && <td className="whitespace-nowrap px-2 py-1">{r.loai_gp}</td>}
+                              {coGp && <td className="whitespace-nowrap px-2 py-1">{r.giay_phep}</td>}
+                              {coGp && <td className="whitespace-nowrap px-2 py-1">{r.don_vi_gp}</td>}
                               {coGt && (
                                 <td className="px-2 py-1">
                                   <OGiaiTrinh ds={ds} gop={gop} />

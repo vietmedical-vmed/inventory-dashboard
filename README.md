@@ -48,6 +48,10 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   loại (`chi_tiet` với `p_cot = 'can_gt'`, `p_dong_sp`, cột "Loại"); giải trình ở đó ghi vào các loại được tick
   trong popup qua RPC `luu_giai_trinh_nhieu_loai` (một transaction, liên kết HSD - CLC vẫn áp dụng;
   migration `20261030000027_san_pham_giai_trinh_gop.sql`).
+  Chi tiết lô có cột **Loại GP**, **Giấy phép (GPNK/ĐKLH)** và **Đơn vị sở hữu GP** cho nhóm của PM CTCH1 (Cột sống
+  Ulrich, Khớp UOC, BXMCS theo `dm_vat_tu.nhom_san_pham`), lấy từ danh mục `app_inventory.dm_dklh` theo mã Bravo ×
+  `so_lo_norm` (viết hoa, bỏ khoảng trắng 2 đầu và số 0 đầu); đổi nhóm thì sửa danh sách trong CTE `dsp` của
+  `chi_tiet` (migration `20261030000028_chi_tiet_giay_phep.sql`, `20261030000029_chi_tiet_dm_dklh.sql`).
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`
