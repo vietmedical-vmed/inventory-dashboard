@@ -406,7 +406,13 @@ const CACH_XEM = [
   { value: 'bu', label: 'BU → Loại hàng' },
 ]
 
-export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill, heSo, onHeSo }) {
+/**
+ * phan: 'bao_cao' (tab Báo cáo giải trình: kế hoạch xử lý, tiến độ, hệ số, tổng hợp theo lý do) hoặc
+ * 'chi_tiet' (tab Chi tiết giải trình: cần chú ý, mã warning). Hai tab dùng chung một instance nên giữ
+ * chung bộ lọc loại / warning khi chuyển qua lại.
+ */
+export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill, heSo, onHeSo }) {
+  const chiTiet = phan === 'chi_tiet'
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -620,7 +626,7 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto">
           <div className="text-[15px] font-bold text-slate-900">
-            Báo cáo giải trình tồn kho {tenLoc ? `· ${tenLoc}` : ''}
+            {chiTiet ? 'Chi tiết giải trình tồn kho' : 'Báo cáo giải trình tồn kho'} {tenLoc ? `· ${tenLoc}` : ''}
           </div>
         </div>
         <label
@@ -631,15 +637,19 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
           <AlertTriangle size={13} className="text-orange-500" />
           Chỉ mã warning ({fmtSo(soWarning)})
         </label>
-        <FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />
-        <button
-          type="button"
-          onClick={() => setMo(new Set())}
-          disabled={!mo.size}
-          className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-        >
-          Thu gọn hết
-        </button>
+        {!chiTiet && (
+          <>
+            <FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />
+            <button
+              type="button"
+              onClick={() => setMo(new Set())}
+              disabled={!mo.size}
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            >
+              Thu gọn hết
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={batToanManHinh}
@@ -664,12 +674,11 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
         ))}
       </div>
       <div className="-mt-2 text-[11px] text-slate-400">
-        Bấm thẻ để chỉ xem 1 loại (mở luôn tab của loại đó ở phần tổng hợp). Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
+        {chiTiet ? 'Bấm thẻ để chỉ xem 1 loại.' : 'Bấm thẻ để chỉ xem 1 loại (mở luôn tab của loại đó ở phần tổng hợp).'} Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      {!chiTiet && (
         <Panel
-          className="flex flex-col"
           title="Kế hoạch xử lý theo tháng dự kiến"
           subtitle={`Giá trị đã giải trình ${tr(daLoc)}/${tr(tongLoc)} tr theo tháng dự kiến${loai === 'all' ? ' · cộng các loại nên có thể tính trùng lô' : ''}`}
         >
@@ -681,6 +690,9 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             )}
           </div>
         </Panel>
+      )}
+
+      {chiTiet && (
         <Panel title="Cần chú ý" subtitle="Sản phẩm giá trị lớn nhất; mã × kho giá trị lớn nhất chưa giải trình, và đã quá tháng dự kiến xử lý">
           <div className="border-b border-slate-100 px-4 py-2">
             <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -743,34 +755,38 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             ))}
           </div>
         </Panel>
-      </div>
+      )}
 
-      <TienDoBuNhom
-        rows={loc}
-        loaiHien={loaiHien}
-        ten={ten}
-        onDrill={(b, n, l) =>
-          onDrill({
-            bu: b,
-            nhom: n,
-            buTen: ten.bu(b),
-            nhomTen: n ? ten.nhom(b, n) : undefined,
-            cot: l,
-            label: LOAI.get(l)?.label,
-          })
-        }
-      />
+      {!chiTiet && (
+        <TienDoBuNhom
+          rows={loc}
+          loaiHien={loaiHien}
+          ten={ten}
+          onDrill={(b, n, l) =>
+            onDrill({
+              bu: b,
+              nhom: n,
+              buTen: ten.bu(b),
+              nhomTen: n ? ten.nhom(b, n) : undefined,
+              cot: l,
+              label: LOAI.get(l)?.label,
+            })
+          }
+        />
+      )}
 
-      <BangHeSo ds={heSo || []} onMo={onHeSo} />
+      {!chiTiet && <BangHeSo ds={heSo || []} onMo={onHeSo} />}
 
-      <BangWarning
-        list={theoBu.filter((r) => loai === 'all' || r.loai === loai)}
-        ten={ten}
-        thangNay={thangNay}
-        onDrill={drill}
-      />
+      {chiTiet && (
+        <BangWarning
+          list={theoBu.filter((r) => loai === 'all' || r.loai === loai)}
+          ten={ten}
+          thangNay={thangNay}
+          onDrill={drill}
+        />
+      )}
 
-      {dsTab.length === 0 ? (
+      {!chiTiet && (dsTab.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-[13px] text-slate-400">Không có mã nào cần giải trình.</div>
       ) : (
         <Panel
@@ -827,7 +843,7 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             )
           })}
         </Panel>
-      )}
+      ))}
     </div>
   )
 }

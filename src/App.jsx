@@ -46,6 +46,7 @@ const TABS = [
   { key: 'excel', label: 'Tổng quan', sub: 'Tồn kho hàng đang kinh doanh theo BU / nhóm SP, bố cục như file báo cáo Excel' },
   { key: 'so_sanh', label: 'Xu hướng tồn kho', sub: 'Tổng tồn kho hàng đang KD qua các kỳ' },
   { key: 'bao_cao_gt', label: 'Báo cáo giải trình', sub: 'Giải trình gom theo lý do, kế hoạch xử lý theo tháng — dùng khi họp' },
+  { key: 'chi_tiet_gt', label: 'Chi tiết giải trình', sub: 'Top sản phẩm, mã chưa giải trình, quá tháng dự kiến và mã warning' },
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
 
@@ -332,7 +333,7 @@ function Dashboard({ user, onDangXuat }) {
                 onClick={async () => {
                   setExporting(true)
                   try {
-                    if (tab === 'bao_cao_gt') await xuatGt.current?.()
+                    if (tab === 'bao_cao_gt' || tab === 'chi_tiet_gt') await xuatGt.current?.()
                     else await xuatExcel({ ...view, cycledate, khoi })
                   } finally {
                     setExporting(false)
@@ -481,8 +482,10 @@ function Dashboard({ user, onDangXuat }) {
                 std={std}
                 onDaLuuStd={setStd}
               />
-            ) : tab === 'bao_cao_gt' ? (
+            ) : tab === 'bao_cao_gt' || tab === 'chi_tiet_gt' ? (
+              // Cùng vị trí, cùng loại component nên 2 tab dùng chung state (bộ lọc, dữ liệu đã tải)
               <BaoCaoGiaiTrinh
+                phan={tab === 'chi_tiet_gt' ? 'chi_tiet' : 'bao_cao'}
                 cycledate={cycledate}
                 khoi={khoi}
                 model={view.model}
