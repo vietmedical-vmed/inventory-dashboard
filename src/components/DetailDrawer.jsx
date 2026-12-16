@@ -1,5 +1,19 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { LOAI_GIAI_TRINH, NHOM_GIAI_TRINH, fmtThang, khoaGt, layChiTiet, layGiaiTrinh, luuGiaiTrinh, thangChuaHet, thangInput } from '../lib/report'
+import {
+  LOAI_GIAI_TRINH,
+  LOAI_GOP,
+  NHOM_GIAI_TRINH,
+  fmtThang,
+  khoaGt,
+  khoaLoai,
+  layChiTiet,
+  layGiaiTrinh,
+  loaiCuaDong,
+  luuGiaiTrinh,
+  luuGiaiTrinhNhieuLoai,
+  thangChuaHet,
+  thangInput,
+} from '../lib/report'
 import { fmtSo, fmtTr, fmtTr3 } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { AlertTriangle, XIcon } from './ui'
@@ -16,6 +30,9 @@ const COT = ['Kho', 'Số lô', 'HSD', 'SL', 'Đơn giá (Tr)', 'Giá trị (Tr)
 
 // Tên loại giải trình, vd hsd_6_12t -> 'HSD 6-12 tháng'
 const TEN_LOAI = new Map(NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => [l.key, l.label])))
+// Thứ tự hiển thị các loại
+const THU_TU_LOAI = [...TEN_LOAI.keys()]
+const xepLoai = (ds) => THU_TU_LOAI.filter((l) => ds.has(l))
 
 // Mã không có trong shared.dm_vat_tu (hoặc san_pham trống)
 const KHONG_DONG = '(Chưa có dòng sản phẩm)'
@@ -40,12 +57,55 @@ function CheckBox({ checked, indeterminate = false, onChange, label }) {
   )
 }
 
+/** Một giải trình: nội dung, tháng dự kiến, người và lúc cập nhật. */
+function GtMot({ g }) {
+  const cb = !!g.canh_bao
+  return (
+    <>
+      <div className={`whitespace-pre-wrap ${cb ? 'text-orange-600' : 'text-slate-700'}`}>
+        {cb && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
+        {g.noi_dung}
+      </div>
+      {g.thang_du_kien && <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(g.thang_du_kien)}</div>}
+      <div className="text-[10px] text-slate-400">
+        {g.nguoi_cap_nhat} · {fmtLuc(g.cap_nhat_luc)}
+      </div>
+    </>
+  )
+}
+
+const CHUA_GT = <span className="text-slate-300">Chưa giải trình</span>
+
+/**
+ * Ô giải trình của 1 dòng lô. ds: [{ loai, g }] các loại của lô (màn 1 loại: 1 phần tử).
+ * Màn gộp: mọi loại cùng nội dung + tháng thì hiện 1 lần, khác nhau thì hiện từng loại.
+ */
+function OGiaiTrinh({ ds, gop }) {
+  const co = ds.filter((x) => x.g)
+  if (!co.length) return CHUA_GT
+  if (!gop) return <GtMot g={co[0].g} />
+  const chung = co.length === ds.length && new Set(co.map((x) => `${x.g.noi_dung}|${x.g.thang_du_kien || ''}`)).size === 1
+  if (chung) return <GtMot g={co[0].g} />
+  return (
+    <div className="space-y-1">
+      {ds.map((x) => (
+        <div key={x.loai}>
+          <div className="text-[10px] font-semibold text-slate-500">{TEN_LOAI.get(x.loai)}</div>
+          {x.g ? <GtMot g={x.g} /> : CHUA_GT}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /**
  * Hộp nhập giải trình cho các cặp mã × kho đã chọn.
  * hang: [{ khoa, ma_bravo, ma_ncc, kho, so_luong, gia_tri }] (SL, giá trị cộng các lô).
  * Chỉ đóng bằng nút X, Huỷ hoặc Esc: click ra ngoài không đóng để khỏi mất nội dung đang gõ.
  */
-function GiaiTrinhModal({ hang, giaTriCu, thangCu, canhBaoCu, coCu, tenLoai, cycledate, chuaHetThang, onClose, onLuu }) {
+function GiaiTrinhModal({ hang, giaTriCu, thangCu, canhBaoCu, coCu, tenLoai, dsLoai, cycledate, chuaHetThang, onClose, onLuu }) {
+  // Màn gộp: chọn loại được ghi (mặc định mọi loại các mã đã chọn có lô); màn 1 loại: dsLoai = null
+  const [loaiChon, setLoaiChon] = useState(() => new Set(dsLoai || []))
   const [text, setText] = useState(giaTriCu)
   const [thang, setThang] = useState(thangCu)
   // Cờ warning: không bắt buộc, dòng lô của mã có cờ hiện chữ cam
@@ -69,10 +129,14 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, canhBaoCu, coCu, tenLoai, cyc
   }, [onClose])
 
   const ghi = async (noiDung, thangDk, cb) => {
+    if (dsLoai && !loaiChon.size) {
+      setLoi('Chọn ít nhất một loại để ghi giải trình.')
+      return
+    }
     setDangLuu(true)
     setLoi(null)
     try {
-      await onLuu(noiDung, thangDk, cb)
+      await onLuu(noiDung, thangDk, cb, xepLoai(loaiChon))
     } catch (e) {
       setLoi(e.message)
       setDangLuu(false)
@@ -95,7 +159,8 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, canhBaoCu, coCu, tenLoai, cyc
   }
 
   const xoa = () => {
-    if (window.confirm(`Xoá giải trình của ${hang.length} mã × kho đã chọn?`)) ghi('', '', false)
+    const o = dsLoai ? ` ở ${loaiChon.size} loại đang tick` : ''
+    if (window.confirm(`Xoá giải trình của ${hang.length} mã × kho đã chọn${o}?`)) ghi('', '', false)
   }
 
   return (
@@ -150,6 +215,38 @@ function GiaiTrinhModal({ hang, giaTriCu, thangCu, canhBaoCu, coCu, tenLoai, cyc
             )}
           </table>
         </div>
+        {dsLoai && (
+          <div className="mb-3">
+            <div className="mb-1 text-[13px] font-semibold text-slate-700">
+              Ghi cho loại <span className="text-red-600">*</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {dsLoai.map((l) => (
+                <label
+                  key={l}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[12px] ${loaiChon.has(l) ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-slate-200 text-slate-500'}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={loaiChon.has(l)}
+                    onChange={() =>
+                      setLoaiChon((cur) => {
+                        const n = new Set(cur)
+                        n.has(l) ? n.delete(l) : n.add(l)
+                        return n
+                      })
+                    }
+                    className="h-3.5 w-3.5 accent-blue-600"
+                  />
+                  {TEN_LOAI.get(l)}
+                </label>
+              ))}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-400">
+              Mỗi mã × kho chỉ ghi vào loại mà nó có lô. Lô vừa cận date vừa chậm luân chuyển thì loại liên kết cũng đổi theo.
+            </div>
+          </div>
+        )}
         <div className="mb-1 text-[13px] font-semibold text-slate-700">
           Nội dung giải trình <span className="text-red-600">*</span>
         </div>
@@ -235,8 +332,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const [catBot, setCatBot] = useState(false)
   const [err, setErr] = useState(null)
   const [q, setQ] = useState(drill.tim || '')
-  // Giải trình theo mã Bravo, chỉ cho 5 nhóm cận date / hết date / CLC
-  const coGt = LOAI_GIAI_TRINH.has(drill.cot)
+  // Giải trình theo mã × kho, chỉ cho 5 nhóm cận date / hết date / CLC, hoặc màn gộp mọi nhóm đó
+  const gop = drill.cot === LOAI_GOP
+  const coGt = gop || LOAI_GIAI_TRINH.has(drill.cot)
   const [gt, setGt] = useState(() => new Map())
   const [gtErr, setGtErr] = useState(null)
   const [chon, setChon] = useState(() => new Set())
@@ -258,7 +356,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     setLocSp('')
     setDong(new Set())
     setQ(drill.tim || '')
-    layChiTiet({ p_cycledate: cycledate, p_khoi: khoi, p_bu: drill.bu, p_nhom_sp: drill.nhom, p_cot: drill.cot })
+    layChiTiet({ p_cycledate: cycledate, p_khoi: khoi, p_bu: drill.bu, p_nhom_sp: drill.nhom, p_cot: drill.cot, p_dong_sp: drill.dongSp })
       // RPC đã gộp dòng (migration 0014); mã hàng A → Z, các lô cùng mã liền nhau, giá trị lớn trước
       .then((r) => {
         setCatBot(r.length >= 5000)
@@ -277,10 +375,10 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     setGt(new Map())
     setGtErr(null)
     if (!coGt) return
-    layGiaiTrinh(cycledate, drill.cot)
+    layGiaiTrinh(cycledate, gop ? null : drill.cot)
       .then(setGt)
       .catch((e) => setGtErr(e.message))
-  }, [coGt, drill.cot, cycledate])
+  }, [coGt, gop, drill.cot, cycledate])
 
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
@@ -288,22 +386,47 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
 
-  const laWarning = (r) => coGt && !!gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.canh_bao
+  // Loại của từng dòng lô / từng mã × kho (màn 1 loại: chính loại đó)
+  const loaiDong = (r) => (gop ? loaiCuaDong(r) : [drill.cot])
+  const loaiCuaKhoa = useMemo(() => {
+    const m = new Map()
+    if (!gop || !rows) return m
+    for (const r of rows) {
+      const k = khoaGt(r.ma_bravo, r.warehousecode)
+      if (!m.has(k)) m.set(k, new Set())
+      for (const l of loaiCuaDong(r)) m.get(k).add(l)
+    }
+    return m
+  }, [gop, rows])
+  const dsLoaiKhoa = (k) => (gop ? xepLoai(loaiCuaKhoa.get(k) || new Set()) : [drill.cot])
+  const gtCua = (k, loais = dsLoaiKhoa(k)) => loais.map((l) => ({ loai: l, g: gt.get(khoaLoai(l, k)) }))
+  // Mã × kho đã giải trình đủ mọi loại của nó / có loại nào tick warning
+  const daGtKhoa = (k) => gtCua(k).every((x) => x.g)
+  const warnKhoa = (k) => gtCua(k).some((x) => x.g?.canh_bao)
+  const laWarning = (r) => coGt && warnKhoa(khoaGt(r.ma_bravo, r.warehousecode))
   const loc = useMemo(() => {
     if (!rows) return []
     const s = q.trim().toLowerCase()
     return rows.filter(
       (r) =>
         (!chiWarning || laWarning(r)) &&
-        (!chiChuaGt || !coGt || !gt.has(khoaGt(r.ma_bravo, r.warehousecode))) &&
+        (!chiChuaGt || !coGt || !daGtKhoa(khoaGt(r.ma_bravo, r.warehousecode))) &&
         (!locKho || r.warehousecode === locKho) &&
         (!locSp || (locSp === TRONG ? !r.dong_sp : r.dong_sp === locSp)) &&
         (!s ||
-          [r.ma_bravo, r.ma_ncc, r.ten_mat_hang, r.dong_sp, r.warehousecode, r.so_lo, r.serialcode, coGt && gt.get(khoaGt(r.ma_bravo, r.warehousecode))?.noi_dung].some(
-            (v) => v && v.toLowerCase().includes(s),
-          )),
+          [
+            r.ma_bravo,
+            r.ma_ncc,
+            r.ten_mat_hang,
+            r.dong_sp,
+            r.warehousecode,
+            r.so_lo,
+            r.serialcode,
+            ...(coGt ? gtCua(khoaGt(r.ma_bravo, r.warehousecode)).map((x) => x.g?.noi_dung) : []),
+          ].some((v) => v && v.toLowerCase().includes(s))),
     )
-  }, [rows, q, coGt, gt, chiWarning, chiChuaGt, locKho, locSp])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, coGt, gt, chiWarning, chiChuaGt, locKho, locSp, loaiCuaKhoa])
   // Lựa chọn của 2 bộ lọc, lấy từ toàn bộ dòng
   const dsKho = useMemo(() => (rows ? [...new Set(rows.map((r) => r.warehousecode).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })) : []), [rows])
   const dsSp = useMemo(() => (rows ? [...new Set(rows.map((r) => r.dong_sp).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')) : []), [rows])
@@ -328,13 +451,20 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     return out.sort((a, b) => (a.ten === '') - (b.ten === '') || b.gia_tri - a.gia_tri)
   }, [loc])
   const tong = loc.reduce((s, r) => s + Number(r.gia_tri || 0), 0)
-  const tieuDe = [drill.bu ? drill.buTen || drill.bu : `Khối ${khoi}`, drill.nhom && (drill.nhomTen || drill.nhom), drill.label].filter(Boolean).join(' · ')
+  const tieuDe = [
+    drill.bu ? drill.buTen || drill.bu : `Khối ${khoi}`,
+    drill.nhom && (drill.nhomTen || drill.nhom),
+    drill.dongSp != null && (drill.dongSp || KHONG_DONG),
+    drill.label,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   // Cặp mã × kho (không trùng) trong danh sách đang lọc / toàn bộ; giải trình tách theo kho
   const maLoc = useMemo(() => [...new Set(loc.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))], [loc])
   const maTatCa = useMemo(() => (rows ? [...new Set(rows.map((r) => khoaGt(r.ma_bravo, r.warehousecode)))] : []), [rows])
-  const soDaGt = maTatCa.filter((m) => gt.has(m)).length
-  const soWarning = maTatCa.filter((m) => gt.get(m)?.canh_bao).length
+  const soDaGt = maTatCa.filter(daGtKhoa).length
+  const soWarning = maTatCa.filter(warnKhoa).length
   const soChonLoc = maLoc.filter((m) => chon.has(m)).length
   const chonHet = maLoc.length > 0 && soChonLoc === maLoc.length
 
@@ -370,6 +500,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const oCoDinh = (j) => ({ left: trai[j], width: CO_DINH[j].w, minWidth: CO_DINH[j].w, maxWidth: CO_DINH[j].w })
 
   const maChon = [...chon]
+  // Các loại các mã đã chọn có lô (màn gộp) và các cặp (loại, mã × kho) tương ứng
+  const dsLoaiChon = gop ? xepLoai(new Set(maChon.flatMap(dsLoaiKhoa))) : null
+  const capChon = maChon.flatMap((m) => gtCua(m))
   // Thông tin hàng cho popup: mỗi mã × kho đã chọn, SL và giá trị cộng các lô
   const hangChon = useMemo(() => {
     if (!moGt || !rows) return []
@@ -384,30 +517,43 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
     }
     return [...m.values()]
   }, [moGt, rows, chon])
-  // Các mã × kho đã chọn cùng một nội dung thì điền sẵn để sửa
+  // Mọi cặp (loại, mã × kho) đã chọn cùng một nội dung thì điền sẵn để sửa
   const noiDungChung = (() => {
-    const set = new Set(maChon.map((m) => gt.get(m)?.noi_dung || ''))
+    const set = new Set(capChon.map((x) => x.g?.noi_dung || ''))
     return set.size === 1 ? [...set][0] : ''
   })()
-  // Cờ warning điền sẵn khi mọi mã × kho đã chọn đều có cờ
-  const canhBaoChung = maChon.length > 0 && maChon.every((m) => gt.get(m)?.canh_bao)
+  // Cờ warning điền sẵn khi mọi cặp đã chọn đều có cờ
+  const canhBaoChung = capChon.length > 0 && capChon.every((x) => x.g?.canh_bao)
   const thangChung = (() => {
-    const set = new Set(maChon.map((m) => thangInput(gt.get(m)?.thang_du_kien)))
+    const set = new Set(capChon.map((x) => thangInput(x.g?.thang_du_kien)))
     return set.size === 1 ? [...set][0] : ''
   })()
 
-  const luu = async (text, thang, canhBao) => {
-    await luuGiaiTrinh(cycledate, drill.cot, maChon, text, thang, canhBao)
-    setGt(await layGiaiTrinh(cycledate, drill.cot))
+  const luu = async (text, thang, canhBao, loaiGhi) => {
+    if (gop) {
+      const ghi = new Set(loaiGhi)
+      const dich = maChon.flatMap((m) => dsLoaiKhoa(m).filter((l) => ghi.has(l)).map((l) => ({ loai: l, khoa: m })))
+      await luuGiaiTrinhNhieuLoai(cycledate, dich, text, thang, canhBao)
+    } else await luuGiaiTrinh(cycledate, drill.cot, maChon, text, thang, canhBao)
+    setGt(await layGiaiTrinh(cycledate, gop ? null : drill.cot))
     setChon(new Set())
     setMoGt(false)
   }
 
   const xuatCsv = () => {
+    const noi = (ds, f) => [...new Set(ds.map(f).filter(Boolean))].join(' | ')
     const out = coGt
       ? loc.map((r) => {
-          const g = gt.get(khoaGt(r.ma_bravo, r.warehousecode))
-          return { ...r, giai_trinh: g?.noi_dung || '', thang_du_kien: fmtThang(g?.thang_du_kien), warning: g?.canh_bao ? 'x' : '', nguoi_giai_trinh: g?.nguoi_cap_nhat || '', luc_giai_trinh: g?.cap_nhat_luc || '' }
+          const ds = gtCua(khoaGt(r.ma_bravo, r.warehousecode), loaiDong(r))
+          return {
+            ...r,
+            ...(gop ? { loai: ds.map((x) => TEN_LOAI.get(x.loai)).join(', ') } : {}),
+            giai_trinh: noi(ds, (x) => x.g?.noi_dung && (gop && ds.length > 1 ? `${TEN_LOAI.get(x.loai)}: ${x.g.noi_dung}` : x.g.noi_dung)),
+            thang_du_kien: noi(ds, (x) => fmtThang(x.g?.thang_du_kien)),
+            warning: ds.some((x) => x.g?.canh_bao) ? 'x' : '',
+            nguoi_giai_trinh: noi(ds, (x) => x.g?.nguoi_cap_nhat),
+            luc_giai_trinh: noi(ds, (x) => x.g?.cap_nhat_luc),
+          }
         })
       : loc
     taiCsv(out, `chi_tiet_${cycledate}.csv`)
@@ -548,7 +694,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                       {c.ten}
                     </th>
                   ))}
-                  {COT.map((h) => (
+                  {(gop ? [...COT, 'Loại'] : COT).map((h) => (
                     <th key={h} className="whitespace-nowrap border-b border-line px-2 py-1.5 font-semibold">{h}</th>
                   ))}
                   {coGt && <th className="min-w-[260px] border-b border-line px-2 py-1.5 font-semibold">Giải trình</th>}
@@ -558,7 +704,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                 {nhom.map((nh) => {
                   const thuGon = dong.has(nh.ten)
                   const soChon = coGt ? nh.khoa.filter((m) => chon.has(m)).length : 0
-                  const soGt = coGt ? nh.khoa.filter((m) => gt.has(m)).length : 0
+                  const soGt = coGt ? nh.khoa.filter(daGtKhoa).length : 0
                   return (
                     <Fragment key={nh.ten}>
                       <tr className="border-b border-line bg-[#e8eef8] font-semibold text-slate-800">
@@ -595,7 +741,7 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                         <td className="num px-2 py-1 text-right">{fmtSo(nh.so_luong)}</td>
                         <td className="px-2 py-1" />
                         <td className="num px-2 py-1 text-right">{fmtTr3(nh.gia_tri)}</td>
-                        <td colSpan={2} className="px-2 py-1" />
+                        <td colSpan={gop ? 3 : 2} className="px-2 py-1" />
                         {coGt && (
                           <td className={`px-2 py-1 text-[11px] font-normal ${soGt < nh.khoa.length ? 'text-amber-700' : 'text-emerald-700'}`}>
                             Đã giải trình {fmtSo(soGt)}/{fmtSo(nh.khoa.length)} mã × kho
@@ -606,8 +752,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                         nh.rows.map((r, i) => {
                           const k = khoaGt(r.ma_bravo, r.warehousecode)
                           const daChon = coGt && chon.has(k)
-                          const g = coGt ? gt.get(k) : null
-                          const cb = !!g?.canh_bao
+                          const ds = coGt ? gtCua(k, loaiDong(r)) : []
+                          const cb = ds.some((x) => x.g?.canh_bao)
                           return (
                             <tr
                               key={`${nh.ten}|${i}`}
@@ -630,24 +776,18 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                               <td className="num px-2 py-1 text-right font-semibold">{fmtTr3(r.gia_tri)}</td>
                               <td className="whitespace-nowrap px-2 py-1">{r.pl_hsd}</td>
                               <td className="whitespace-nowrap px-2 py-1">{r.pl_ton}</td>
+                              {gop && (
+                                <td className="px-2 py-1">
+                                  <div className="flex flex-col gap-0.5">
+                                    {ds.map((x) => (
+                                      <span key={x.loai} className="whitespace-nowrap">{TEN_LOAI.get(x.loai)}</span>
+                                    ))}
+                                  </div>
+                                </td>
+                              )}
                               {coGt && (
                                 <td className="px-2 py-1">
-                                  {g ? (
-                                    <>
-                                      <div className={`whitespace-pre-wrap ${cb ? 'text-orange-600' : 'text-slate-700'}`}>
-                                        {cb && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" />}
-                                        {g.noi_dung}
-                                      </div>
-                                      {g.thang_du_kien && (
-                                        <div className="text-[11px] text-blue-700">Dự kiến: {fmtThang(g.thang_du_kien)}</div>
-                                      )}
-                                      <div className="text-[10px] text-slate-400">
-                                        {g.nguoi_cap_nhat} · {fmtLuc(g.cap_nhat_luc)}
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <span className="text-slate-300">Chưa giải trình</span>
-                                  )}
+                                  <OGiaiTrinh ds={ds} gop={gop} />
                                 </td>
                               )}
                             </tr>
@@ -667,8 +807,9 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
           giaTriCu={noiDungChung}
           thangCu={thangChung}
           canhBaoCu={canhBaoChung}
-          coCu={maChon.some((m) => gt.has(m))}
-          tenLoai={TEN_LOAI.get(drill.cot) || drill.label}
+          coCu={capChon.some((x) => x.g)}
+          tenLoai={gop ? 'Mọi loại cần giải trình' : TEN_LOAI.get(drill.cot) || drill.label}
+          dsLoai={dsLoaiChon}
           cycledate={cycledate}
           chuaHetThang={thangChuaHet(cycledate)}
           onClose={() => setMoGt(false)}

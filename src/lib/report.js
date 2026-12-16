@@ -126,10 +126,31 @@ export const tachKhoaGt = (k) => {
   return { ma: k.slice(0, i), kho: k.slice(i + 1) }
 }
 
-/** Giải trình của tháng chứa snapshot cho 1 nhóm: Map khoaGt(mã, kho) -> { noi_dung, nguoi_cap_nhat, cap_nhat_luc }. */
+// Màn chi tiết gộp mọi loại phải giải trình (chi_tiet p_cot = 'can_gt', migration 0027)
+export const LOAI_GOP = 'can_gt'
+
+/** Các loại phải giải trình mà 1 dòng lô thuộc vào (cùng quy tắc với tong_hop_giai_trinh). */
+export function loaiCuaDong(r) {
+  if (r.nhom_trang_thai === 'HET_HAN') return ['het_han']
+  if (r.nhom_trang_thai !== 'USABLE') return []
+  const out = []
+  if (r.pl_hsd === 'Trên 06T') out.push('hsd_6_12t')
+  else if (r.pl_hsd === 'Dưới 06T') out.push('hsd_duoi_6t')
+  if (r.pl_ton === 'Trên 24T') out.push('clc_tren_24t')
+  else if (r.pl_ton === 'Trên 12T') out.push('clc_tren_12t')
+  return out
+}
+
+/** Khoá giải trình kèm loại: loại × mã × kho. */
+export const khoaLoai = (loai, khoa) => `${loai}#${khoa}`
+
+/**
+ * Giải trình của tháng chứa snapshot: Map khoaLoai(loại, khoaGt(mã, kho)) -> { noi_dung, thang_du_kien, nguoi_cap_nhat, cap_nhat_luc, canh_bao }.
+ * loai = null: mọi loại.
+ */
 export async function layGiaiTrinh(cycledate, loai) {
   const rows = await rpc('ds_giai_trinh', { p_cycledate: cycledate, p_loai: loai })
-  return new Map(rows.map((r) => [khoaGt(r.ma_bravo, r.kho), r]))
+  return new Map(rows.map((r) => [khoaLoai(r.loai, khoaGt(r.ma_bravo, r.kho)), r]))
 }
 
 // Nhóm hàng giải trình, gom theo loại hàng cho màn tổng hợp tiến độ
@@ -162,6 +183,8 @@ export const layTongHopGiaiTrinh = async (cycledate, khoi) =>
     gia_tri: Number(r.gia_tri) || 0,
     so_lo: Number(r.so_lo) || 0,
     so_luong: Number(r.so_luong) || 0,
+    // giá trị mã × kho tính mỗi lô 1 lần dù lô thuộc nhiều loại (migration 0027)
+    gia_tri_hop: Number(r.gia_tri_hop) || 0,
   }))
 
 /**
@@ -174,6 +197,21 @@ export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '', c
     p_loai: loai,
     p_ma_bravo: khoa.map((k) => tachKhoaGt(k).ma),
     p_kho: khoa.map((k) => tachKhoaGt(k).kho),
+    p_noi_dung: noiDung,
+    p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
+    p_canh_bao: !!canhBao,
+  })
+
+/**
+ * Ghi cùng nội dung cho nhiều đích (loại, mã × kho) trong một transaction.
+ * dich: [{ loai, khoa }] (khoa = khoaGt); nội dung rỗng = xoá.
+ */
+export const luuGiaiTrinhNhieuLoai = (cycledate, dich, noiDung, thangDuKien = '', canhBao = false) =>
+  rpc('luu_giai_trinh_nhieu_loai', {
+    p_cycledate: cycledate,
+    p_loai: dich.map((d) => d.loai),
+    p_ma_bravo: dich.map((d) => tachKhoaGt(d.khoa).ma),
+    p_kho: dich.map((d) => tachKhoaGt(d.khoa).kho),
     p_noi_dung: noiDung,
     p_thang_du_kien: thangDuKien ? `${thangDuKien}-01` : null,
     p_canh_bao: !!canhBao,

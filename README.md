@@ -43,6 +43,11 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   Chi tiết lô gom mã theo **dòng sản phẩm** (`shared.dm_vat_tu.san_pham`, bỏ hậu tố ", phải" / ", trái", cột `dong_sp`
   của RPC `chi_tiet`, migration `20261030000026_chi_tiet_dong_sp.sql`): tick dòng mẹ = chọn mọi mã × kho của dòng đó
   (trong danh sách đang lọc), bấm tên để thu gọn. Lọc thêm theo dòng sản phẩm và mã kho.
+  Panel "Cần chú ý" (tab Báo cáo giải trình) có **Top 10 sản phẩm** giá trị lớn nhất: xem mọi loại thì giá trị
+  mã × kho tính mỗi lô một lần (cột `gia_tri_hop` của `tong_hop_giai_trinh`). Bấm sản phẩm mở chi tiết lô gộp mọi
+  loại (`chi_tiet` với `p_cot = 'can_gt'`, `p_dong_sp`, cột "Loại"); giải trình ở đó ghi vào các loại được tick
+  trong popup qua RPC `luu_giai_trinh_nhieu_loai` (một transaction, liên kết HSD - CLC vẫn áp dụng;
+  migration `20261030000027_san_pham_giai_trinh_gop.sql`).
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`

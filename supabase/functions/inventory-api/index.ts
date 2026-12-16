@@ -8,6 +8,7 @@
 //   fn = một RPC đọc trong schema app_inventory (xem RPC_DOC) → { ok, data }
 //        kiem_tra chỉ admin (RPC_ROLE), role khác nhận 403 no_permission.
 //   fn = luu_giai_trinh → ghi giải trình theo mã Bravo; p_nguoi do server điền từ token.
+//   fn = luu_giai_trinh_nhieu_loai → như luu_giai_trinh, nhiều loại một lần (màn chi tiết gộp mọi loại).
 //   fn = nap_excel → nạp file báo cáo Excel đã đọc trên trình duyệt (p_ghi=false: chỉ xem trước). Chỉ admin.
 //   fn = he_so_tieu_chuan / luu_he_so_tieu_chuan → đọc / sửa số tháng đặt + safety stock (hệ số tồn kho
 //        tiêu chuẩn) dùng chung với app Đặt hàng (app_order.app_config 'goi_y'). Sửa chỉ admin; đổi số tháng
@@ -18,7 +19,7 @@
 //   product_manager và area_manager chỉ thấy các BU mình phụ trách, đủ mọi nhóm SP của BU đó: BU lấy từ users.bu
 //   (chcs / thnk / cttm, đổi qua map_bu; "all" = mọi BU) cộng BU của các nhóm ghi ở users.scope (qua map_nhom).
 //   Server lọc kết quả bao_cao / chi_tiet / ds_ton_kho_ky / tong_hop_giai_trinh / ds_giai_trinh và từ chối
-//   luu_giai_trinh cho mã ngoài BU. Dòng tổng khối của kỳ đã chốt bị bỏ, client tự cộng từ các BU được xem.
+//   luu_giai_trinh / luu_giai_trinh_nhieu_loai cho mã ngoài BU. Dòng tổng khối của kỳ đã chốt bị bỏ, client tự cộng từ các BU được xem.
 //   Không xác định được BU nào = không thấy gì.
 //
 //   Anon không gọi RPC trực tiếp được nữa (migration 20261030000006): mọi lần đọc phải có token
@@ -35,7 +36,7 @@ const RPC_DOC = new Set([
   "he_so_tieu_chuan", "ds_giai_trinh_he_so",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
-const RPC_GHI = new Set(["luu_giai_trinh", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so"]);
+const RPC_GHI = new Set(["luu_giai_trinh", "luu_giai_trinh_nhieu_loai", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so"]);
 // Role được xem báo cáo; rỗng = mọi tài khoản đang active.
 const ROLE_DUOC_XEM: string[] = [];
 // RPC chỉ một số role được gọi (tab "Kiểm tra dữ liệu" và nạp file Excel chỉ admin).
@@ -105,7 +106,7 @@ Deno.serve(async (req) => {
     if (RPC_GHI.has(fn)) args.p_nguoi = fn === "luu_he_so_tieu_chuan" ? user.username : user.ho_va_ten || user.username;
     const buXem = await buDuocXem(db, user);
 
-    if (buXem && fn === "luu_giai_trinh") {
+    if (buXem && (fn === "luu_giai_trinh" || fn === "luu_giai_trinh_nhieu_loai")) {
       const ma = Array.isArray(args.p_ma_bravo) ? (args.p_ma_bravo as unknown[]).map(String) : [];
       const cuaMa = await buCuaMa(db, String(args.p_cycledate ?? ""), ma);
       if (ma.some((m) => !buXem.has(chuan(cuaMa.get(m))))) {

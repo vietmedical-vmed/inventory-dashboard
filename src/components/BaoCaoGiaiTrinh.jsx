@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NHOM_GIAI_TRINH, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
+import { LOAI_GOP, NHOM_GIAI_TRINH, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
 import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
@@ -15,6 +15,8 @@ const DS_LOAI = NHOM_GIAI_TRINH.flatMap((n) => n.loai.map((l) => ({ ...l, nhom: 
 const LOAI = new Map(DS_LOAI.map((l) => [l.key, l]))
 const CHUA = '' // khoá lý do của mã chưa giải trình
 const TOP_LO = 15 // số mã hiện khi mở 1 lý do
+const TOP_SP = 10 // số sản phẩm ở "Cần chú ý"
+const KHONG_DONG = '(Chưa có dòng sản phẩm)'
 
 const tr = (v) => (Math.abs(v) < 0.5 ? '0' : fmtTr(v))
 const thangCua = (d) => (d ? String(d).slice(0, 7) : '')
@@ -503,6 +505,44 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
     [loc, thangNay],
   )
 
+  // Top sản phẩm (dm_vat_tu.san_pham, bỏ ", phải/trái") giá trị lớn nhất. Xem mọi loại thì giá trị mã × kho
+  // tính mỗi lô 1 lần (gia_tri_hop) vì một lô có thể vừa cận date vừa chậm luân chuyển; xem 1 loại thì cộng thẳng.
+  const topSp = useMemo(() => {
+    const m = new Map()
+    for (const r of loc) {
+      const t = r.dong_sp || ''
+      let g = m.get(t)
+      if (!g) m.set(t, (g = { ten: t, rows: [], khoa: new Map(), ma: new Set(), bu: new Set() }))
+      g.rows.push(r)
+      g.ma.add(r.ma_bravo)
+      g.bu.add(r.bu)
+      const k = `${r.bu}|${r.nhom_sp}|${r.ma_bravo}|${r.kho}`
+      g.khoa.set(k, loai === 'all' ? r.gia_tri_hop : (g.khoa.get(k) || 0) + r.gia_tri)
+    }
+    return [...m.values()]
+      .map((g) => {
+        const t = tong(g.rows)
+        return { ...g, gt: [...g.khoa.values()].reduce((s, v) => s + v, 0), tyLeDa: t ? tongDa(g.rows) / t : 0, coChua: t - tongDa(g.rows) >= 0.5 }
+      })
+      .sort((a, b) => b.gt - a.gt)
+      .slice(0, TOP_SP)
+  }, [loc, loai])
+  const maxSp = topSp[0]?.gt || 0
+
+  // Mở chi tiết lô của 1 sản phẩm: mọi loại (gộp, mỗi lô 1 dòng) hoặc loại đang chọn ở thẻ
+  const drillSp = (g) => {
+    const b = g.bu.size === 1 ? [...g.bu][0] : bu !== 'all' ? bu : undefined
+    onDrill({
+      bu: b,
+      buTen: b ? ten.bu(b) : undefined,
+      nhom: nhom !== 'all' ? nhom : undefined,
+      nhomTen: nhom !== 'all' && b ? ten.nhom(b, nhom) : undefined,
+      cot: loai === 'all' ? LOAI_GOP : loai,
+      label: loai === 'all' ? 'Mọi loại cần giải trình' : LOAI.get(loai)?.label,
+      dongSp: g.ten,
+    })
+  }
+
   const batMo = (k) =>
     setMo((cur) => {
       const n = new Set(cur)
@@ -641,7 +681,37 @@ export default function BaoCaoGiaiTrinh({ cycledate, khoi, model, bu, nhom, tenL
             )}
           </div>
         </Panel>
-        <Panel title="Cần chú ý" subtitle="Mã × kho giá trị lớn nhất chưa giải trình, và đã quá tháng dự kiến xử lý">
+        <Panel title="Cần chú ý" subtitle="Sản phẩm giá trị lớn nhất; mã × kho giá trị lớn nhất chưa giải trình, và đã quá tháng dự kiến xử lý">
+          <div className="border-b border-slate-100 px-4 py-2">
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Top {TOP_SP} sản phẩm giá trị lớn nhất</span>
+              <span className="text-[11px] text-slate-400">
+                {loai === 'all' ? 'mọi loại, mỗi lô tính 1 lần' : LOAI.get(loai)?.label} · bấm để xem lô và giải trình
+              </span>
+            </div>
+            {topSp.length === 0 && <div className="py-3 text-[12px] text-slate-400">Không có.</div>}
+            {topSp.map((g, i) => (
+              <div
+                key={g.ten}
+                onClick={() => drillSp(g)}
+                title={`${g.ten || KHONG_DONG} · ${fmtSo(g.ma.size)} mã · ${[...g.bu].map(ten.bu).join(', ')}`}
+                className="grid cursor-pointer grid-cols-[18px_minmax(0,1fr)_56px_90px_64px] items-center gap-2 border-t border-slate-100 py-1 text-[12px] first:border-t-0 hover:bg-blue-50"
+              >
+                <span className="num text-right text-slate-400">{i + 1}</span>
+                <span className={`truncate ${g.ten ? 'text-slate-800' : 'italic text-slate-500'}`}>{g.ten || KHONG_DONG}</span>
+                <span className="num text-right text-slate-500">{fmtSo(g.ma.size)} mã</span>
+                <span className="flex items-center justify-end gap-1.5">
+                  <span className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-100">
+                    <span className="block h-full rounded-full" style={{ width: `${maxSp ? (g.gt / maxSp) * 100 : 0}%`, background: 'var(--s1)' }} />
+                  </span>
+                  <span className="num font-semibold text-slate-800">{tr(g.gt)}</span>
+                </span>
+                <span className={`num text-right text-[11px] ${g.coChua ? 'text-red-600' : 'text-emerald-700'}`} title="Tỷ lệ giá trị đã giải trình">
+                  GT {fmtPct(g.tyLeDa)}
+                </span>
+              </div>
+            ))}
+          </div>
           <div className="grid gap-x-4 sm:grid-cols-2">
             {[
               { k: 'chua', title: 'Chưa giải trình', list: chuY.chua, mau: 'text-red-600' },
