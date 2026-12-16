@@ -30,9 +30,12 @@ const td = 'border border-slate-200 px-2 py-1.5 text-right num whitespace-nowrap
 
 const fmtThang = (v) => fmtHs(v).replace(/,00$/, '')
 
-/** Ô hệ số tồn kho của nhóm SP: đỏ khi vượt số tháng đặt (phải giải trình), bấm để giải trình. */
+/**
+ * Ô hệ số tồn kho của nhóm SP: đỏ khi vượt hệ số tiêu chuẩn (phải giải trình), bấm để giải trình.
+ * Nhóm chưa ánh xạ sang app Đặt hàng không có hệ số tiêu chuẩn: ô thường, không giải trình.
+ */
 function OHeSo({ r, hs, onHeSo }) {
-  if (!hs) return <td className={`${td} ${MAU.he_so.td}`}>{fmtHs(r.he_so)}</td>
+  if (!hs || hs.he_so_tc == null) return <td className={`${td} ${MAU.he_so.td}`}>{fmtHs(r.he_so)}</td>
   const click = onHeSo && r.he_so != null
   const title = hs.vuot
     ? `Hệ số ${fmtHs(r.he_so)} > hệ số tiêu chuẩn ${fmtThang(hs.he_so_tc)} · ${hs.gt ? 'đã giải trình' : 'phải giải trình'}`

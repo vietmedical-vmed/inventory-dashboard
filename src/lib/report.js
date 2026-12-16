@@ -183,7 +183,8 @@ export const luuGiaiTrinh = (cycledate, loai, khoa, noiDung, thangDuKien = '', c
  * Hệ số tồn kho tiêu chuẩn = số tháng đặt + safety stock (số tháng), cùng công thức và cùng dữ liệu với
  * app Đặt hàng (app_order.app_config 'goi_y'). Trả { so_thang_dat, safety_stock (mặc định),
  * nhom: Map(nhóm danh mục -> { so_thang_dat?, safety_stock? }), map: Map('bu|nhom_sp' -> nhóm danh mục), cua(bu, nhom_sp) }.
- * cua(): { so_thang_dat, safety_stock, he_so_tc, nhom_dat (nhóm danh mục hoặc null) }; nhóm chưa ánh xạ dùng mặc định.
+ * cua(): { so_thang_dat, safety_stock, he_so_tc, nhom_dat (nhóm danh mục hoặc null) }; nhóm chưa ánh xạ không có
+ * hệ số tiêu chuẩn (các trường null): không so sánh, không phải giải trình.
  */
 export function moHinhHeSoTc(raw) {
   const so_thang_dat = Number(raw?.so_thang_dat) || 3
@@ -204,6 +205,7 @@ export function moHinhHeSoTc(raw) {
     map,
     cua(bu, nhomSp) {
       const nhom_dat = map.get(`${bu}|${nhomSp}`) ?? null
+      if (nhom_dat == null) return { so_thang_dat: null, safety_stock: null, he_so_tc: null, nhom_dat }
       return { ...tinh(nhom_dat), nhom_dat }
     },
   }

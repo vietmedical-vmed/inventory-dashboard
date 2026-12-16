@@ -32,6 +32,7 @@ export function dongHeSo(model, std, gths) {
 
 /** Ô trạng thái: phải giải trình / đã giải trình / không bắt buộc. */
 export function TrangThaiHeSo({ d }) {
+  if (d.he_so_tc == null) return <span className="text-[11px] text-slate-400">chưa ánh xạ · không áp dụng</span>
   if (d.he_so == null) return <span className="text-[11px] text-slate-400">chưa có GV bán</span>
   if (d.vuot)
     return d.gt ? (
@@ -194,6 +195,7 @@ export function GiaiTrinhHeSoModal({ d, cycledate, chuaHetThang, onClose, onLuu 
 export function BangHeSo({ ds, onMo }) {
   const [chiVuot, setChiVuot] = useState(false)
   const vuot = ds.filter((d) => d.vuot)
+  const coTc = ds.filter((d) => d.he_so_tc != null).length
   const daGt = vuot.filter((d) => d.gt).length
   const hien = chiVuot ? vuot : ds
   return (
@@ -201,8 +203,8 @@ export function BangHeSo({ ds, onMo }) {
       title="Hệ số tồn kho TB so với hệ số tiêu chuẩn"
       subtitle={
         vuot.length
-          ? `${fmtSo(vuot.length)}/${fmtSo(ds.length)} nhóm có hệ số vượt hệ số tiêu chuẩn · đã giải trình ${daGt}/${vuot.length}`
-          : `Không nhóm nào có hệ số vượt hệ số tiêu chuẩn (${fmtSo(ds.length)} nhóm)`
+          ? `${fmtSo(vuot.length)}/${fmtSo(coTc)} nhóm có hệ số vượt hệ số tiêu chuẩn · đã giải trình ${daGt}/${vuot.length}${coTc < ds.length ? ` · ${ds.length - coTc} nhóm chưa ánh xạ không áp dụng` : ''}`
+          : `Không nhóm nào có hệ số vượt hệ số tiêu chuẩn (${fmtSo(coTc)} nhóm)`
       }
       right={
         <label className="flex items-center gap-1.5 text-[12px] text-slate-500">
@@ -231,9 +233,9 @@ export function BangHeSo({ ds, onMo }) {
               {hien.map((d) => (
                 <tr
                   key={`${d.bu}|${d.nhom_sp}`}
-                  onClick={() => d.he_so != null && onMo(d)}
-                  title={d.he_so != null ? (d.vuot ? 'Bấm để giải trình (bắt buộc)' : 'Bấm để giải trình (không bắt buộc)') : undefined}
-                  className={`border-t border-slate-100 align-top ${d.he_so != null ? 'cursor-pointer hover:bg-blue-50' : ''} ${d.vuot && !d.gt ? 'bg-red-50/60' : ''}`}
+                  onClick={() => d.he_so != null && d.he_so_tc != null && onMo(d)}
+                  title={d.he_so != null && d.he_so_tc != null ? (d.vuot ? 'Bấm để giải trình (bắt buộc)' : 'Bấm để giải trình (không bắt buộc)') : undefined}
+                  className={`border-t border-slate-100 align-top ${d.he_so != null && d.he_so_tc != null ? 'cursor-pointer hover:bg-blue-50' : ''} ${d.vuot && !d.gt ? 'bg-red-50/60' : ''}`}
                 >
                   <td className="px-3 py-1.5">
                     <div className="text-slate-800">{d.ten}</div>
@@ -244,7 +246,7 @@ export function BangHeSo({ ds, onMo }) {
                     {fmtThangDat(d.he_so_tc)}
                   </td>
                   <td className={`num px-3 py-1.5 text-right ${d.vuot ? 'text-red-600' : 'text-slate-500'}`}>
-                    {d.he_so == null ? '' : `${d.he_so > d.he_so_tc ? '+' : ''}${fmtHs(d.he_so - d.he_so_tc)}`}
+                    {d.he_so == null || d.he_so_tc == null ? '' : `${d.he_so > d.he_so_tc ? '+' : ''}${fmtHs(d.he_so - d.he_so_tc)}`}
                   </td>
                   <td className="px-3 py-1.5">
                     <TrangThaiHeSo d={d} />
@@ -271,7 +273,8 @@ export function BangHeSo({ ds, onMo }) {
 /**
  * Mục "Hệ số tồn kho tiêu chuẩn" ở tab Kiểm tra dữ liệu: cùng dữ liệu với màn Cấu hình → Công thức gợi ý
  * của app Đặt hàng, sửa ở đây thì app Đặt hàng thấy ngay và ngược lại. Hệ số tiêu chuẩn = số tháng đặt + safety stock.
- * Ô trống = dùng mặc định. Nhóm báo cáo chưa ánh xạ sang nhóm danh mục (app_inventory.map_nhom) dùng mặc định, không sửa được.
+ * Ô trống = dùng mặc định. Nhóm báo cáo chưa ánh xạ sang nhóm danh mục (app_inventory.map_nhom) không có hệ số tiêu chuẩn,
+ * không phải giải trình.
  */
 const KHOA = ['so_thang_dat', 'safety_stock']
 const GIOI_HAN = { so_thang_dat: [1, 36], safety_stock: [0, 12] }
@@ -319,6 +322,7 @@ export function HeSoTcSection({ ds, std, onDaLuu }) {
     safety_stock: hopLe('safety_stock', md.safety_stock.trim()) && md.safety_stock.trim() !== '' ? Number(md.safety_stock) : std?.safety_stock ?? 1,
   }
   const tcCua = (d) => {
+    if (!d.nhom_dat) return { st: null, ss: null, tc: null }
     const lay = (k) => (d.nhom_dat && so(oNhap(d.nhom_dat, k)) !== undefined && hopLe(k, oNhap(d.nhom_dat, k)) ? Number(oNhap(d.nhom_dat, k)) : mdSo[k])
     const st = lay('so_thang_dat')
     const ss = lay('safety_stock')
@@ -410,8 +414,8 @@ export function HeSoTcSection({ ds, std, onDaLuu }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
         <p className="max-w-3xl text-[11px] text-slate-400">
           Dùng chung với màn Cấu hình → Công thức gợi ý của app Đặt hàng. Hệ số tiêu chuẩn = số tháng đặt + safety stock.
-          Ô trống = dùng mặc định. Nhóm chưa ánh xạ sang danh mục (app_inventory.map_nhom) dùng mặc định. Hệ số tồn kho TB
-          lớn hơn hệ số tiêu chuẩn: PM phải giải trình.
+          Ô trống = dùng mặc định. Nhóm chưa ánh xạ sang danh mục (app_inventory.map_nhom) không có hệ số tiêu chuẩn và
+          không phải giải trình. Hệ số tồn kho TB lớn hơn hệ số tiêu chuẩn: PM phải giải trình.
         </p>
         <div className="flex items-center gap-2">
           {msg && <span className={`text-[12px] ${msg.loi ? 'text-red-600' : 'text-emerald-700'}`}>{msg.text}</span>}
@@ -468,22 +472,24 @@ function FragmentBu({ b, nhap, goc, mdSo, setNhap, tcCua }) {
         </td>
       </tr>
       {b.list.map((d) => {
-        const { st, ss, tc } = tcCua(d)
+        const { tc } = tcCua(d)
         const vuot = vuotHeSoTc(d.he_so, tc)
         return (
           <tr key={d.nhom_sp} className="border-t border-slate-100 text-slate-700 hover:bg-blue-50/40">
             <td className="px-3 py-1.5 pl-6">{d.ten}</td>
             <td className="px-3 py-1.5 text-slate-500">{d.nhom_dat || <span className="text-[12px] italic text-slate-400">chưa ánh xạ</span>}</td>
             <td className="px-3 py-1 text-right">
-              {d.nhom_dat ? oSo(d, 'so_thang_dat', '1', '1', '36', 'Số tháng đặt') : <span className="num text-slate-400" title="Dùng mặc định">{fmtThangDat(st)}</span>}
+              {d.nhom_dat ? oSo(d, 'so_thang_dat', '1', '1', '36', 'Số tháng đặt') : <span className="text-slate-300">–</span>}
             </td>
             <td className="px-3 py-1 text-right">
-              {d.nhom_dat ? oSo(d, 'safety_stock', '0.5', '0', '12', 'Safety stock') : <span className="num text-slate-400" title="Dùng mặc định">{fmtThangDat(ss)}</span>}
+              {d.nhom_dat ? oSo(d, 'safety_stock', '0.5', '0', '12', 'Safety stock') : <span className="text-slate-300">–</span>}
             </td>
             <td className="num px-3 py-1.5 text-right font-semibold text-slate-800">{fmtThangDat(tc)}</td>
             <td className={`num px-3 py-1.5 text-right ${vuot ? 'font-semibold text-red-600' : ''}`}>{fmtHs(d.he_so) || '–'}</td>
             <td className="px-3 py-1.5">
-              {d.he_so == null ? (
+              {tc == null ? (
+                <span className="text-[11px] text-slate-400">chưa ánh xạ · không phải giải trình</span>
+              ) : d.he_so == null ? (
                 <span className="text-[11px] text-slate-400">chưa có GV bán</span>
               ) : vuot ? (
                 <span className="flex items-center gap-1 text-[12px] text-red-600">

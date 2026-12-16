@@ -46,7 +46,7 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   (key `goi_y`, cùng chỗ với màn Cấu hình → Công thức gợi ý của app Đặt hàng), nên sửa ở app nào thì app kia thấy ngay.
   Tab "Kiểm tra dữ liệu" (admin) có mục 4 để sửa số tháng đặt và safety stock mặc định và riêng từng nhóm
   (RPC `luu_he_so_tieu_chuan`, chỉ admin; ghi thêm `order_config_log` như app Đặt hàng, đổi số tháng đặt mặc định thì
-  tính lại `usage_indicators`). Nhóm báo cáo đổi sang nhóm danh mục qua `map_nhom`; nhóm chưa ánh xạ dùng mặc định.
+  tính lại `usage_indicators`). Nhóm báo cáo đổi sang nhóm danh mục qua `map_nhom`; nhóm chưa ánh xạ (Others-NSCT, Máy chính, Part…) không có hệ số tiêu chuẩn, không phải giải trình.
   Ở bảng Tổng quan, hệ số tồn kho TB lớn hơn hệ số tiêu chuẩn hiện đỏ và PM phải giải trình (bấm ô hệ số). Thấp hơn
   vẫn giải trình được nhưng không bắt buộc. Nội dung và tháng dự kiến đều bắt buộc khi ghi. Giải trình lưu ở
   `app_inventory.giai_trinh_he_so` theo tháng × BU × nhóm SP, kèm hệ số và hệ số tiêu chuẩn lúc giải trình; tab Báo cáo
