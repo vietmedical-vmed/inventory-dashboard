@@ -432,15 +432,23 @@ function Dashboard({ user, onDangXuat }) {
             {tab !== 'kiem_tra' && tab !== 'chi_tiet_gt' && tab !== 'bao_cao_gt' && (
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)]">
                 <TongCard k={k} />
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
                   <StatCard
-                    label="Hàng xấu"
-                    title="Hàng xấu = hết date, hỏng + đã duyệt chờ hủy + lỗi / KT"
-                    swatch="var(--st-critical)"
-                    value={fmtTy(k.xau)}
+                    label="Cận date"
+                    title="Cận date = HSD 6-12 tháng + HSD dưới 6 tháng"
+                    swatch="var(--st-warning)"
+                    value={fmtTy(k.hsd_6_12t + k.hsd_duoi_6t)}
                     unit="tỷ"
-                    sub={k.tong_kd ? `${fmtPct(k.xau / k.tong_kd)} tổng tồn` : null}
-                    warn={k.tong_kd && k.xau / k.tong_kd > NGUONG.pct_xau}
+                    sub={k.tong_kd ? `${fmtPct((k.hsd_6_12t + k.hsd_duoi_6t) / k.tong_kd)} tổng tồn` : null}
+                  />
+                  <StatCard
+                    label="Hàng hết date, hỏng"
+                    title="Hàng hết date, hỏng (không gồm chờ hủy, lỗi / KT)"
+                    swatch="var(--st-critical)"
+                    value={fmtTy(k.het_han)}
+                    unit="tỷ"
+                    sub={k.tong_kd ? `${fmtPct(k.het_han / k.tong_kd)} tổng tồn` : null}
+                    warn={k.tong_kd && k.het_han / k.tong_kd > NGUONG.pct_xau}
                   />
                   <StatCard
                     label="Chậm luân chuyển"
