@@ -19,9 +19,10 @@ const fmtLuc = (s) => {
 /**
  * Mỗi nhóm SP của mô hình báo cáo, kèm hệ số tiêu chuẩn, cờ vượt và giải trình.
  * gt: giải trình chung cả nhóm (cách cũ, migration 0023); gtSp: Map(dòng sản phẩm -> giải trình) (migration 0028).
- * coGt: nhóm có giải trình (chung hoặc ít nhất 1 sản phẩm).
+ * loGt: Map('bu|nhom_sp' -> { da, tong }) tiến độ giải trình lô (cận date, hết date / hỏng, chậm luân chuyển) từ tienDoLo.
+ * coGt: nhóm có giải trình (chung, ít nhất 1 sản phẩm, hoặc đã giải trình 100% lô cần giải trình: gtLoDu).
  */
-export function dongHeSo(model, std, gths, gtsp) {
+export function dongHeSo(model, std, gths, gtsp, loGt) {
   if (!model || !std) return []
   return model.bus.flatMap((g) =>
     g.nhom.map((r) => {
@@ -29,6 +30,9 @@ export function dongHeSo(model, std, gths, gtsp) {
       const k = `${g.bu}|${r.nhom_sp}`
       const gt = gths?.get(k) || null
       const gtSp = gtsp?.get(k) || new Map()
+      const gtLo = loGt?.get(k) || null
+      // Nhóm có lô cần giải trình và đã giải trình hết: hệ số tính là đã giải trình
+      const gtLoDu = !!gtLo && gtLo.tong > 0 && gtLo.da === gtLo.tong
       return {
         key: k,
         bu: g.bu,
@@ -42,9 +46,37 @@ export function dongHeSo(model, std, gths, gtsp) {
         vuot: vuotHeSoTc(r.he_so, s.he_so_tc),
         gt,
         gtSp,
-        coGt: !!gt || gtSp.size > 0,
+        gtLo,
+        gtLoDu,
+        coGt: !!gt || gtSp.size > 0 || gtLoDu,
       }
     }),
+  )
+}
+
+/**
+ * Tiến độ giải trình lô theo 'bu|nhom_sp' từ dòng tong_hop_giai_trinh (mỗi dòng = loại × mã × kho × lô,
+ * noi_dung rỗng = chưa giải trình).
+ */
+export function tienDoLo(rows) {
+  const m = new Map()
+  for (const r of rows || []) {
+    const k = `${r.bu}|${r.nhom_sp}`
+    const t = m.get(k) || { da: 0, tong: 0 }
+    t.tong++
+    if (r.noi_dung) t.da++
+    m.set(k, t)
+  }
+  return m
+}
+
+/** Dòng ghi chú: nhóm tính là đã giải trình hệ số nhờ giải trình hết lô. */
+function GhiChuLoDu({ d }) {
+  return (
+    <div className="text-[11px] text-emerald-700">
+      <Check size={11} className="mr-0.5 inline -translate-y-px" />
+      Đã giải trình 100% lô cần giải trình ({fmtSo(d.gtLo.da)}/{fmtSo(d.gtLo.tong)})
+    </div>
   )
 }
 
@@ -66,6 +98,7 @@ function TomTatGt({ d }) {
   const sp = [...d.gtSp.values()]
   return (
     <>
+      {d.gtLoDu && <GhiChuLoDu d={d} />}
       {d.gt && (
         <div className="mb-0.5">
           <div className="whitespace-pre-wrap text-slate-700">{d.gt.noi_dung}</div>
@@ -300,14 +333,18 @@ export function GiaiTrinhHeSoDrawer({ d, cycledate, khoi, chuaHetThang, onClose,
                   {chenh == null ? '–' : `${chenh > 0 ? '+' : ''}${fmtHs(chenh)}`}
                 </span>
               </span>
-              <span className={d.vuot ? 'font-semibold text-red-600' : 'text-slate-400'}>
-                {d.vuot ? 'vượt hệ số tiêu chuẩn: bắt buộc giải trình' : 'không vượt: giải trình không bắt buộc'}
+              <span className={d.vuot ? (d.gtLoDu ? 'font-semibold text-emerald-700' : 'font-semibold text-red-600') : 'text-slate-400'}>
+                {d.vuot
+                  ? d.gtLoDu
+                    ? 'vượt hệ số tiêu chuẩn · đã giải trình nhờ giải trình 100% lô'
+                    : 'vượt hệ số tiêu chuẩn: bắt buộc giải trình'
+                  : 'không vượt: giải trình không bắt buộc'}
               </span>
             </div>
             {ds && (
               <div className="text-xs text-ink2">
                 {fmtSo(sp.length)} sản phẩm · <span className="num font-semibold">{fmtTr(tongGt)}</span> Triệu VNĐ tồn đang sử dụng ·{' '}
-                <span className={soDaGt < sp.length ? 'font-semibold text-amber-700' : 'font-semibold text-emerald-700'}>
+                <span className={soDaGt === sp.length ? 'font-semibold text-emerald-700' : d.gtLoDu ? 'text-slate-500' : 'font-semibold text-amber-700'}>
                   Đã giải trình {fmtSo(soDaGt)}/{fmtSo(sp.length)} sản phẩm ({fmtPct(tongGt ? gtDaGt / tongGt : 0)} giá trị)
                 </span>
               </div>
@@ -405,6 +442,14 @@ export function GiaiTrinhHeSoDrawer({ d, cycledate, khoi, chuaHetThang, onClose,
           {loi && <div className="mt-1 text-[12px] text-red-600">{loi}</div>}
         </div>
 
+        {d.gtLoDu && (
+          <div className="border-b border-line bg-emerald-50/60 px-4 py-2 text-[12px]">
+            <GhiChuLoDu d={d} />
+            <div className="text-[11px] text-slate-500">
+              Nhóm đã giải trình hết lô cận date, hết date / hỏng, chậm luân chuyển nên hệ số tồn kho TB tính là đã giải trình. Vẫn ghi thêm giải trình theo sản phẩm được.
+            </div>
+          </div>
+        )}
         {d.gt && (
           <div className="flex items-start gap-3 border-b border-line bg-amber-50/60 px-4 py-2 text-[12px]">
             <div className="min-w-0 flex-1">

@@ -73,7 +73,9 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   phải liệt kê mọi sản phẩm (dòng sản phẩm) của nhóm theo giá trị tồn đang sử dụng (RPC `he_so_san_pham`), tick các
   sản phẩm chưa giải trình rồi ghi chung một nội dung (RPC `luu_giai_trinh_he_so_sp`, bảng
   `app_inventory.giai_trinh_he_so_sp`); sản phẩm đã giải trình không tick được, sửa / xoá trên dòng. Bấm tên sản phẩm
-  xem chi tiết theo mã. Nhóm tính là đã giải trình khi có ít nhất một sản phẩm được giải trình. Giải trình chung cả nhóm
+  xem chi tiết theo mã. Nhóm tính là đã giải trình khi có ít nhất một sản phẩm được giải trình,
+  hoặc khi nhóm có lô cần giải trình (cận date, hết date / hỏng, chậm luân chuyển) và đã giải trình hết 100% các lô đó
+  (đếm từ `tong_hop_giai_trinh`, `tienDoLo` trong `HeSoTieuChuan.jsx`); panel hệ số hiện ghi chú "Đã giải trình 100% lô". Giải trình chung cả nhóm
   cũ (`app_inventory.giai_trinh_he_so`) vẫn hiện và xoá được trong panel. Tab Báo cáo giải trình có bảng
   "Hệ số tồn kho TB so với hệ số tiêu chuẩn".
 - Tab **Tiến độ giải trình** (RPC `tong_hop_giai_trinh`, migration `20261030000008_tong_hop_giai_trinh.sql`):

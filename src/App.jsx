@@ -4,7 +4,7 @@ import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
-import { GiaiTrinhHeSoDrawer, dongHeSo } from './components/HeSoTieuChuan'
+import { GiaiTrinhHeSoDrawer, dongHeSo, tienDoLo } from './components/HeSoTieuChuan'
 import Login from './components/Login'
 import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
@@ -17,6 +17,7 @@ import {
   layGiaiTrinhHeSo,
   layGiaiTrinhHeSoSp,
   layHeSoTc,
+  layTongHopGiaiTrinh,
   taiBaoCao,
   thangChuaHet,
 } from './lib/report'
@@ -267,7 +268,16 @@ function Dashboard({ user, onDangXuat }) {
       })
       .catch((e) => console.error(e))
   }, [cycledate, nonce])
-  const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths, gtsp), [modelDu, std, gths, gtsp])
+  // Tiến độ giải trình lô theo BU × nhóm SP: nhóm giải trình hết lô thì hệ số tính là đã giải trình.
+  // Tải lại sau khi đóng drawer chi tiết lô (gtVer) vì có thể vừa ghi giải trình.
+  const [loGt, setLoGt] = useState(() => new Map())
+  useEffect(() => {
+    if (!cycledate || !khoi) return
+    layTongHopGiaiTrinh(cycledate, khoi)
+      .then((r) => setLoGt(tienDoLo(r)))
+      .catch((e) => console.error(e))
+  }, [cycledate, khoi, nonce, gtVer])
+  const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths, gtsp, loGt), [modelDu, std, gths, gtsp, loGt])
   const heSoTheo = useMemo(() => new Map(heSoDu.map((d) => [`${d.bu}|${d.nhom_sp}`, d])), [heSoDu])
   const heSoLoc = useMemo(
     () => heSoDu.filter((d) => (locBu === 'all' || d.bu === locBu) && (locNhom === 'all' || d.nhom_sp === locNhom)),
