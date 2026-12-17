@@ -139,8 +139,8 @@ const chuoiHeSo = (periods, bu, nhom, cur) => [
   cur.he_so ?? null,
 ]
 
-/** dd/mm/yyyy -> mm/yy cho trục của biểu đồ nhỏ */
-const nhanNgan = (s) => `${s.slice(3, 5)}/${s.slice(8, 10)}`
+/** yyyy-mm-dd -> yyyy-mm cho trục của biểu đồ nhỏ */
+const nhanNgan = (s) => s.slice(0, 7)
 
 /** Đường hệ số của 1 nhóm SP (SVG thuần), trục y dùng chung để so giữa các nhóm. */
 function DuongHeSo({ values, nhanKy, yMax, color, chiTiet }) {

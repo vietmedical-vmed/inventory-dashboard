@@ -144,7 +144,7 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenL
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   const vien = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }
-  const thang = (d) => (d ? `${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : '')
+  const thang = (d) => (d ? String(d).slice(0, 7) : '')
   const tieuDe = (ws, n, dong2) => {
     ws.mergeCells(1, 1, 1, n)
     ws.getCell(1, 1).value = `BÁO CÁO GIẢI TRÌNH TỒN KHO - KHỐI ${khoiTen}${buTen ? ` - ${buTen}` : ''} (tại ${fmtNgay(cycledate)})`
@@ -235,7 +235,7 @@ export async function xuatBaoCaoGiaiTrinh({ khoi, cach, rows, warning, ten, tenL
     ]
     row.getCell(8).numFmt = '#,##0'
     row.getCell(10).numFmt = '#,##0.00'
-    row.getCell(16).numFmt = 'dd/mm/yyyy hh:mm'
+    row.getCell(16).numFmt = 'yyyy-mm-dd hh:mm'
     if (!x.noi_dung) row.getCell(11).font = { color: { argb: 'FFE41E3F' } }
     // mã warning: chữ cam cả dòng
     if (x.canh_bao) row.eachCell((cell) => (cell.font = { ...(cell.font || {}), color: { argb: 'FFEA580C' } }))

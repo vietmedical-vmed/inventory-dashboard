@@ -8,7 +8,13 @@ import { AlertTriangle, Badge, Check, Panel, TH } from './ui'
 // thấp hơn: giải trình không bắt buộc.
 
 const fmtThangDat = (v) => (v == null ? '–' : `${fmtHs(v).replace(/,00$/, '')}`)
-const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
+// yyyy-mm-dd hh:mm theo giờ máy
+const fmtLuc = (s) => {
+  if (!s) return ''
+  const d = new Date(s)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 /**
  * Mỗi nhóm SP của mô hình báo cáo, kèm hệ số tiêu chuẩn, cờ vượt và giải trình.

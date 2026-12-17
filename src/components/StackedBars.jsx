@@ -102,7 +102,7 @@ export default function StackedBars({ categories, series, height = 240, unit = '
         </div>
       )}
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink2">
+      <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink2">
         {series.map((se) => (
           <span key={se.key} className="flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: se.color }} />

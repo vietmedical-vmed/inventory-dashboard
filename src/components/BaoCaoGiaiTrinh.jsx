@@ -20,7 +20,7 @@ const KHONG_DONG = '(Chưa có dòng sản phẩm)'
 
 const tr = (v) => (Math.abs(v) < 0.5 ? '0' : fmtTr(v))
 const thangCua = (d) => (d ? String(d).slice(0, 7) : '')
-const fmtYm = (ym) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : '')
+const fmtYm = (ym) => ym || ''
 
 /** Khoá gom lý do: bỏ khác biệt hoa/thường, khoảng trắng, dấu chấm cuối. */
 const khoaLyDo = (s) =>
@@ -84,7 +84,7 @@ function TheLoai({ l, list, chon, onClick }) {
       type="button"
       onClick={onClick}
       aria-pressed={chon}
-      className={`rounded-xl border bg-white p-3 text-left transition-colors ${chon ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-300'}`}
+      className={`min-w-0 rounded-xl border bg-white p-3 text-left transition-colors ${chon ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-300'}`}
     >
       <div className="mb-1.5 flex items-center gap-1.5 text-[11px] tracking-wide text-slate-400">
         <span className="h-2 w-2 rounded-sm" style={{ background: l.nhom.color }} aria-hidden />
@@ -165,7 +165,7 @@ function BangLyDo({ list, thangNay, mo, onMo, ten, onDrill, loaiKey }) {
 // thêm PL HSD, hết date / hỏng thêm cả 2
 const CAN_DATE = new Set(['hsd_6_12t', 'hsd_duoi_6t', 'het_han'])
 const CHAM_LC = new Set(['clc_tren_24t', 'clc_tren_12t', 'het_han'])
-const fmtNgay = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '')
+const fmtNgay = (d) => (d ? String(d).slice(0, 10) : '')
 // HSD của dòng mã × kho: một ngày, hoặc sớm nhất – muộn nhất khi các lô khác HSD (migration 0031)
 const fmtHsd = (r) => (!r.hsd_min ? '' : r.hsd_min === r.hsd_max ? fmtNgay(r.hsd_min) : `${fmtNgay(r.hsd_min)} – ${fmtNgay(r.hsd_max)}`)
 
@@ -775,7 +775,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
 
       {!chiTiet && (
         <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-5 gap-3">
         {DS_LOAI.map((l) => (
           <TheLoai
             key={l.key}

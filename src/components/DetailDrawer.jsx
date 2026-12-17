@@ -46,7 +46,13 @@ const TRONG = '__trong__' // giá trị bộ lọc cho nhóm không có dòng s�
 // nhóm khác theo mã × kho
 const khoaDong = (r) => (r.nhom_gt_lo ? khoaGtLo(r.ma_bravo, r.warehousecode, r.so_lo) : khoaGt(r.ma_bravo, r.warehousecode))
 
-const fmtLuc = (s) => (s ? new Date(s).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
+// yyyy-mm-dd hh:mm theo giờ máy
+const fmtLuc = (s) => {
+  if (!s) return ''
+  const d = new Date(s)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 function CheckBox({ checked, indeterminate = false, disabled = false, onChange, label }) {
   const ref = useRef(null)

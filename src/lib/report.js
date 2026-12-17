@@ -35,9 +35,9 @@ export const parseIso = (s) => {
   const [y, m, d] = s.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
+// Ngày hiển thị dạng yyyy-mm-dd, tháng dạng yyyy-mm (toàn báo cáo)
 export const fmtNgay = (s) => {
-  const [y, m, d] = s.split('-')
-  return `${d}/${m}/${y}`
+  return s ? String(s).slice(0, 10) : ''
 }
 
 /** 3 ngày cuối tháng trước tháng của snapshot, cũ -> mới. vd 2026-10-01 -> 31/07, 31/08, 30/09 */
@@ -337,7 +337,7 @@ export const luuGiaiTrinhHeSoSp = (cycledate, bu, nhomSp, sp, noiDung, thangDuKi
 /** 'YYYY-MM-DD' -> 'YYYY-MM' (giá trị của input type=month). */
 export const thangInput = (d) => (d ? String(d).slice(0, 7) : '')
 /** 'YYYY-MM-DD' -> 'MM/YYYY' để hiển thị. */
-export const fmtThang = (d) => (d ? `${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : '')
+export const fmtThang = (d) => (d ? String(d).slice(0, 7) : '')
 
 /**
  * Tải toàn bộ số liệu cho 1 báo cáo:
