@@ -72,3 +72,15 @@ textarea {
 .scroll-shadow::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Chi tiết lô: rê chuột vào 1 dòng sản phẩm (tbody.nhom-sp) thì tô cả nhóm,
+   dòng đang trỏ đậm hơn hẳn để dễ chỉ khi họp */
+.nhom-sp:hover > tr.dau-sp {
+  background-color: #c7d6ef;
+}
+.nhom-sp:hover > tr.dong-lo:not(.da-chon) {
+  background-color: #f1f5fc;
+}
+.nhom-sp:hover > tr.dong-lo:hover {
+  background-color: #cfdff6;
+}
