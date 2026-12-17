@@ -53,7 +53,7 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   `so_lo_norm` (viết hoa, bỏ khoảng trắng 2 đầu và số 0 đầu); đổi nhóm thì sửa danh sách trong CTE `dsp` của
   `chi_tiet` (migration `20261030000028_chi_tiet_giay_phep.sql`, `20261030000029_chi_tiet_dm_dklh.sql`).
   Cũng 3 nhóm này giải trình **theo từng lô** (mã × kho × số lô, cột `so_lo` của `giai_trinh`; lô không số lưu `#`) và
-  chỉ PM của nhóm (product_manager có nhóm trong `users.scope` / `users.nhom_san_pham`) được tick lô để ghi, qua RPC
+  chỉ admin và PM của nhóm (product_manager có nhóm trong `users.scope` / `users.nhom_san_pham`) được tick lô để ghi, qua RPC
   `luu_giai_trinh_lo`; tài khoản khác thấy ô tick bị khoá. Lô chưa có giải trình riêng dùng giải trình chung mã × kho
   (dòng `so_lo = ''`, ghi trước khi đổi). `tong_hop_giai_trinh` tách dòng theo lô (cột `lo`), báo cáo và Excel hiện số
   lô. Đổi nhóm thì sửa `app_inventory._nhom_gt_theo_lo()` (migration `20261030000030_giai_trinh_theo_lo.sql`).

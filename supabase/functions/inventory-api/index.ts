@@ -213,9 +213,12 @@ async function buDuocXem(db: SupabaseClient, user: User): Promise<Set<string> | 
   return out;
 }
 
-// Nhóm giải trình theo lô: chỉ product_manager có nhóm (tên nhóm danh mục) trong users.scope / users.nhom_san_pham.
+// Nhóm giải trình theo lô: admin ghi mọi nhóm; product_manager chỉ nhóm (tên nhóm danh mục) trong
+// users.scope / users.nhom_san_pham.
 function duocGhiLo(user: User, nhom: unknown): boolean {
-  if (String(user.role ?? "").trim().toLowerCase() !== "product_manager") return false;
+  const role = String(user.role ?? "").trim().toLowerCase();
+  if (role === "admin") return true;
+  if (role !== "product_manager") return false;
   return new Set([...tach(user.scope), ...tach(user.nhom_san_pham)]).has(chuan(nhom));
 }
 
