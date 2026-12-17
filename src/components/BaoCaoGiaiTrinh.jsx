@@ -376,20 +376,64 @@ function BangWarning({ ds, ten, thangNay, onDrill }) {
   )
 }
 
-/** Bảng mọi mã × kho (× lô) chưa giải trình trong phạm vi đang lọc, giá trị lớn trước. */
-function BangChuaGt({ list, ten, onDrill }) {
+const TRANG_THAI = [
+  { value: 'chua', label: 'Chưa giải trình' },
+  { value: 'da', label: 'Đã giải trình' },
+  { value: 'qua', label: 'Quá tháng dự kiến' },
+  { value: 'all', label: 'Tất cả' },
+]
+const boDau = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+
+/** Bảng mọi mã × kho (× lô) trong phạm vi đang lọc, lọc theo trạng thái giải trình (mặc định chưa giải trình) và tìm theo mã / mã NCC / tên / số lô. */
+function BangChuaGt({ list: tatCa, ten, thangNay, onDrill }) {
+  const [trangThai, setTrangThai] = useState('chua')
+  const [tim, setTim] = useState('')
+  const list = useMemo(() => {
+    const q = boDau(tim.trim())
+    return tatCa
+      .filter((r) => {
+        if (trangThai === 'chua' && r.noi_dung) return false
+        if (trangThai === 'da' && !r.noi_dung) return false
+        if (trangThai === 'qua' && !(r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)) return false
+        return !q || boDau(`${r.ma_bravo} ${r.ma_ncc} ${r.ten_mat_hang} ${r.lo && r.lo !== '#' ? r.lo : ''}`).includes(q)
+      })
+      .sort((a, b) => b.gia_tri - a.gia_tri)
+  }, [tatCa, trangThai, tim, thangNay])
+  const coGt = trangThai !== 'chua'
   const tongGt = list.reduce((s, r) => s + r.gia_tri, 0)
+  const tenTt = TRANG_THAI.find((x) => x.value === trangThai)?.label
   return (
     <Panel
-      title={<span className="text-red-700">Chưa giải trình</span>}
+      title={<span className={trangThai === 'chua' ? 'text-red-700' : ''}>{tenTt}</span>}
       subtitle={
         list.length
           ? `${fmtSo(list.length)} dòng (mã × kho trong 1 loại) · ${tr(tongGt)} tr · cộng các loại nên có thể tính trùng lô · bấm để xem lô và giải trình`
-          : 'Mã × kho cần giải trình nhưng chưa có giải trình'
+          : 'Mã × kho cần giải trình trong phạm vi đang lọc'
+      }
+      right={
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={tim}
+            onChange={(e) => setTim(e.target.value)}
+            placeholder="Tìm mã hàng, mã NCC, tên mặt hàng, số lô…"
+            aria-label="Tìm mã hàng, mã NCC, tên mặt hàng, số lô"
+            className="w-60 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] focus:border-blue-500 focus:outline-none"
+          />
+          <FilterSelect label="Trạng thái" value={trangThai} options={TRANG_THAI} onChange={setTrangThai} />
+        </div>
       }
     >
       {list.length === 0 ? (
-        <div className="py-6 text-center text-[12px] text-slate-400">Mọi mã đã được giải trình.</div>
+        <div className="py-6 text-center text-[12px] text-slate-400">
+          {tim.trim() ? 'Không có mã nào khớp tìm kiếm.' : trangThai === 'chua' ? 'Mọi mã đã được giải trình.' : 'Không có mã nào.'}
+        </div>
       ) : (
         <div className="scroll-shadow max-h-[60vh] overflow-auto">
           <table className="min-w-full text-[12px]">
@@ -399,35 +443,41 @@ function BangChuaGt({ list, ten, onDrill }) {
                 <th className={`${TH} text-left`}>Mã hàng</th>
                 <th className={`${TH} text-left`}>Mã NCC</th>
                 <th className={`${TH} text-left`}>Tên mặt hàng</th>
+                <th className={`${TH} text-left`}>Số lô</th>
                 <th className={`${TH} text-left`}>BU / Nhóm SP</th>
                 <th className={`${TH} text-left`}>Kho</th>
                 <th className={`${TH} text-left`}>Loại</th>
                 <th className={`${TH} whitespace-nowrap text-right`}>SL</th>
                 <th className={`${TH} whitespace-nowrap text-right`}>Giá trị (Tr)</th>
+                {coGt && <th className={`${TH} min-w-[280px] text-left`}>Giải trình</th>}
+                {coGt && <th className={`${TH} whitespace-nowrap text-left`}>Dự kiến</th>}
               </tr>
             </thead>
             <tbody>
               {list.map((r, i) => {
                 const l = LOAI.get(r.loai)
+                const t = thangCua(r.thang_du_kien)
+                const qua = r.noi_dung && t && t < thangNay
                 return (
                   <tr
                     key={`${r.loai}|${r.bu}|${r.nhom_sp}|${r.ma_bravo}|${r.kho}|${r.lo}`}
                     onClick={() => onDrill(r)}
                     title="Bấm để xem lô và giải trình"
-                    className="cursor-pointer border-t border-slate-100 hover:bg-blue-50"
+                    className={`cursor-pointer border-t border-slate-100 align-top hover:bg-blue-50 ${r.canh_bao ? 'text-orange-700' : ''}`}
                   >
                     <td className="num px-3 py-1.5 text-right text-slate-400">{i + 1}</td>
-                    <td className="whitespace-nowrap px-3 py-1.5 font-mono">{r.ma_bravo}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono">
+                      {r.canh_bao && <AlertTriangle size={11} className="mr-1 inline -translate-y-px text-orange-500" />}
+                      {r.ma_bravo}
+                    </td>
                     <td className="whitespace-nowrap px-3 py-1.5 font-mono text-slate-500">{r.ma_ncc}</td>
                     <td className="min-w-[200px] px-3 py-1.5">{r.ten_mat_hang}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono">{r.lo ? tenLo(r.lo) : ''}</td>
                     <td className="px-3 py-1.5">
                       <div>{ten.nhom(r.bu, r.nhom_sp)}</div>
                       <div className="text-[11px] text-slate-400">{ten.bu(r.bu)}</div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-1.5">
-                      {r.kho}
-                      {r.lo && <span className="text-slate-400"> · lô {tenLo(r.lo)}</span>}
-                    </td>
+                    <td className="whitespace-nowrap px-3 py-1.5">{r.kho}</td>
                     <td className="whitespace-nowrap px-3 py-1.5">
                       <span className="flex items-center gap-1 text-[11px] text-slate-600">
                         <span className="h-2 w-2 rounded-sm" style={{ background: l?.nhom.color }} aria-hidden />
@@ -436,6 +486,24 @@ function BangChuaGt({ list, ten, onDrill }) {
                     </td>
                     <td className="num whitespace-nowrap px-3 py-1.5 text-right">{fmtSo(r.so_luong)}</td>
                     <td className="num whitespace-nowrap px-3 py-1.5 text-right font-semibold">{fmtTr(r.gia_tri)}</td>
+                    {coGt && (
+                      <td className="px-3 py-1.5">
+                        {r.noi_dung ? (
+                          <>
+                            <div className="whitespace-pre-wrap">{r.noi_dung}</div>
+                            {r.nguoi_cap_nhat && <div className="text-[10px] text-slate-400">{r.nguoi_cap_nhat}</div>}
+                          </>
+                        ) : (
+                          <span className="italic text-red-600">Chưa giải trình</span>
+                        )}
+                      </td>
+                    )}
+                    {coGt && (
+                      <td className={`whitespace-nowrap px-3 py-1.5 ${qua ? 'font-semibold text-red-600' : 'text-blue-700'}`}>
+                        {fmtThang(r.thang_du_kien)}
+                        {qua && <div className="text-[10px] font-normal">quá hạn</div>}
+                      </td>
+                    )}
                   </tr>
                 )
               })}
@@ -592,10 +660,9 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
     }
   }, [loc, thangNay])
 
-  // Điểm cần chú ý: chưa giải trình lớn nhất, quá hạn dự kiến lớn nhất
+  // Điểm cần chú ý: quá hạn dự kiến lớn nhất
   const chuY = useMemo(
     () => ({
-      chua: loc.filter((r) => !r.noi_dung).sort((a, b) => b.gia_tri - a.gia_tri),
       qua: loc
         .filter((r) => r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)
         .sort((a, b) => b.gia_tri - a.gia_tri)
@@ -942,7 +1009,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
         </Panel>
       ))}
 
-      {chiTiet && <BangChuaGt list={chuY.chua} ten={ten} onDrill={drill} />}
+      {chiTiet && <BangChuaGt list={loc} ten={ten} thangNay={thangNay} onDrill={drill} />}
     </div>
   )
 }
