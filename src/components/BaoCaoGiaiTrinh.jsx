@@ -566,22 +566,22 @@ const CACH_XEM = [
 /**
  * phan: 'bao_cao' (tab Báo cáo giải trình: kế hoạch xử lý, tiến độ, hệ số, tổng hợp theo lý do) hoặc
  * 'chi_tiet' (tab Chi tiết giải trình: cần chú ý, mã warning). Hai tab dùng chung một instance nên giữ
- * chung bộ lọc loại / warning khi chuyển qua lại.
+ * chung dữ liệu đã tải; tab Chi tiết luôn xem mọi loại.
  */
 export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill, heSo, onHeSo }) {
   const chiTiet = phan === 'chi_tiet'
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [loai, setLoai] = useState('all')
+  const [loaiChon, setLoai] = useState('all')
+  // Tab Chi tiết không có thẻ chọn loại: luôn xem mọi loại (2 tab dùng chung state)
+  const loai = chiTiet ? 'all' : loaiChon
   const [cach, setCach] = useState('loai')
-  const [chiWarningChon, setChiWarning] = useState(false)
   // Bảng mã warning trong panel "Cần chú ý": chỉ hiện khi bấm nút
   const [moWarning, setMoWarning] = useState(false)
   // Tab đang mở ở phần tổng hợp (khoá loại hoặc BU)
   const [tab, setTab] = useState(null)
   const [mo, setMo] = useState(() => new Set())
-  const [toanManHinh, setToanManHinh] = useState(false)
 
   useEffect(() => {
     let huy = false
@@ -615,21 +615,15 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
     [rows, bu, nhom],
   )
   const loaiHien = useMemo(() => (loai === 'all' ? DS_LOAI : DS_LOAI.filter((l) => l.key === loai)), [loai])
-  // Lọc "Chỉ mã warning" chỉ có ở tab Chi tiết; 2 tab dùng chung state nên ở Báo cáo luôn bỏ qua
-  const chiWarning = chiTiet && chiWarningChon
-  const loc = useMemo(
-    () => theoBu.filter((r) => (loai === 'all' || r.loai === loai) && (!chiWarning || r.canh_bao)),
-    [theoBu, loai, chiWarning],
-  )
-  const soWarning = useMemo(() => theoBu.filter((r) => r.canh_bao && (loai === 'all' || r.loai === loai)).length, [theoBu, loai])
+  const loc = useMemo(() => theoBu.filter((r) => loai === 'all' || r.loai === loai), [theoBu, loai])
 
   // Khối hiển thị (theo loại đang chọn ở thẻ): dùng cho xuất Excel
   const khoi2 = useMemo(() => dungKhoi(loc, cach, loaiHien, ten), [loc, cach, loaiHien, ten])
   // Tab của phần tổng hợp: trình bày theo loại thì luôn đủ các loại (thẻ KPI chỉ chọn tab),
   // theo BU thì mỗi BU một tab, trong tab chỉ các loại đang chọn
   const dsTab = useMemo(
-    () => (cach === 'loai' ? dungKhoi(theoBu.filter((r) => !chiWarning || r.canh_bao), 'loai', DS_LOAI, ten) : khoi2),
-    [cach, theoBu, chiWarning, ten, khoi2],
+    () => (cach === 'loai' ? dungKhoi(theoBu, 'loai', DS_LOAI, ten) : khoi2),
+    [cach, theoBu, ten, khoi2],
   )
   const tabMuon = cach === 'loai' && loai !== 'all' ? loai : tab
   const tabHien = dsTab.find((k) => k.key === tabMuon) || dsTab[0]
@@ -746,14 +740,6 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
     return () => window.removeEventListener('keydown', onKey)
   }, [onChuyenBu])
 
-  // Toàn màn hình cả trang (không chỉ khung này) để drawer chi tiết lô vẫn hiện được
-  useEffect(() => {
-    const f = () => setToanManHinh(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', f)
-    return () => document.removeEventListener('fullscreenchange', f)
-  }, [])
-  const batToanManHinh = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
-
   // Nút "Xuất Excel" trên header gọi hàm này khi đang ở tab: xuất đúng loại / BU / cách trình bày đang xem
   const xuat = () =>
     xuatBaoCaoGiaiTrinh({
@@ -787,31 +773,8 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
       {loading && <RefreshingBar />}
       {err && <div className="text-[12px] text-red-600">Không tải lại được: {err}</div>}
 
-      {chiTiet && (
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto">
-          <div className="text-[15px] font-bold text-slate-900">
-            Chi tiết giải trình tồn kho {tenLoc ? `· ${tenLoc}` : ''}
-          </div>
-        </div>
-        <label
-          title="Chỉ hiện mã × kho có tick Warning trong giải trình"
-          className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[13px] ${chiWarning ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
-        >
-          <input type="checkbox" checked={chiWarning} onChange={(e) => setChiWarning(e.target.checked)} className="accent-orange-500" />
-          <AlertTriangle size={13} className="text-orange-500" />
-          Chỉ mã warning ({fmtSo(soWarning)})
-        </label>
-        <button
-          type="button"
-          onClick={batToanManHinh}
-          className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50"
-        >
-          {toanManHinh ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-        </button>
-      </div>
-      )}
-
+      {!chiTiet && (
+        <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {DS_LOAI.map((l) => (
           <TheLoai
@@ -827,8 +790,10 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
         ))}
       </div>
       <div className="-mt-2 text-[11px] text-slate-400">
-        {chiTiet ? 'Bấm thẻ để chỉ xem 1 loại.' : 'Bấm thẻ để chỉ xem 1 loại (mở luôn tab của loại đó ở phần tổng hợp).'} Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
+        Bấm thẻ để chỉ xem 1 loại (mở luôn tab của loại đó ở phần tổng hợp). Không cộng các loại với nhau: một lô có thể vừa cận date vừa chậm luân chuyển.
       </div>
+        </>
+      )}
 
       {!chiTiet && (
         <Panel

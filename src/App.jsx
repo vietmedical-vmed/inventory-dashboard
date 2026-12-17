@@ -429,7 +429,7 @@ function Dashboard({ user, onDangXuat }) {
 
         {view && (
           <>
-            {tab !== 'kiem_tra' && (
+            {tab !== 'kiem_tra' && tab !== 'chi_tiet_gt' && (
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)]">
                 <TongCard k={k} />
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
