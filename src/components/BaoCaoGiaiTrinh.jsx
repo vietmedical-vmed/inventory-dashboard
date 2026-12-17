@@ -507,7 +507,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
   const [loading, setLoading] = useState(false)
   const [loai, setLoai] = useState('all')
   const [cach, setCach] = useState('loai')
-  const [chiWarning, setChiWarning] = useState(false)
+  const [chiWarningChon, setChiWarning] = useState(false)
   // Bảng mã warning trong panel "Cần chú ý": chỉ hiện khi bấm nút
   const [moWarning, setMoWarning] = useState(false)
   // Tab đang mở ở phần tổng hợp (khoá loại hoặc BU)
@@ -547,6 +547,8 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
     [rows, bu, nhom],
   )
   const loaiHien = useMemo(() => (loai === 'all' ? DS_LOAI : DS_LOAI.filter((l) => l.key === loai)), [loai])
+  // Lọc "Chỉ mã warning" chỉ có ở tab Chi tiết; 2 tab dùng chung state nên ở Báo cáo luôn bỏ qua
+  const chiWarning = chiTiet && chiWarningChon
   const loc = useMemo(
     () => theoBu.filter((r) => (loai === 'all' || r.loai === loai) && (!chiWarning || r.canh_bao)),
     [theoBu, loai, chiWarning],
@@ -718,10 +720,11 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
       {loading && <RefreshingBar />}
       {err && <div className="text-[12px] text-red-600">Không tải lại được: {err}</div>}
 
+      {chiTiet && (
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto">
           <div className="text-[15px] font-bold text-slate-900">
-            {chiTiet ? 'Chi tiết giải trình tồn kho' : 'Báo cáo giải trình tồn kho'} {tenLoc ? `· ${tenLoc}` : ''}
+            Chi tiết giải trình tồn kho {tenLoc ? `· ${tenLoc}` : ''}
           </div>
         </div>
         <label
@@ -732,19 +735,6 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
           <AlertTriangle size={13} className="text-orange-500" />
           Chỉ mã warning ({fmtSo(soWarning)})
         </label>
-        {!chiTiet && (
-          <>
-            <FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />
-            <button
-              type="button"
-              onClick={() => setMo(new Set())}
-              disabled={!mo.size}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-            >
-              Thu gọn hết
-            </button>
-          </>
-        )}
         <button
           type="button"
           onClick={batToanManHinh}
@@ -753,6 +743,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
           {toanManHinh ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
         </button>
       </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {DS_LOAI.map((l) => (
@@ -896,6 +887,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
       ) : (
         <Panel
           title="Tổng hợp giải trình theo lý do"
+          right={<FilterSelect label="Trình bày" value={cach} options={CACH_XEM} onChange={setCach} />}
           subtitle={
             cach === 'loai'
               ? `${tabHien.title}: ${tr(tong(tabHien.list))} triệu VNĐ · đã giải trình ${tong(tabHien.list) ? fmtPct(tongDa(tabHien.list) / tong(tabHien.list)) : '–'} · ${fmtSo(tabHien.con.length)} BU`
