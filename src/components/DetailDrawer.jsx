@@ -847,7 +847,14 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
                                 </td>
                               )}
                               {coGp && <td className="whitespace-nowrap px-2 py-1">{r.loai_gp}</td>}
-                              {coGp && <td className="whitespace-nowrap px-2 py-1">{r.giay_phep}</td>}
+                              {coGp && (
+                                <td className="px-2 py-1">
+                                  {/* giay_phep gộp bằng string_agg(..., ', '): mỗi giấy phép một dòng */}
+                                  {(r.giay_phep || '').split(', ').filter(Boolean).map((gp) => (
+                                    <div key={gp} className="whitespace-nowrap">{gp}</div>
+                                  ))}
+                                </td>
+                              )}
                               {coGp && <td className="whitespace-nowrap px-2 py-1">{r.don_vi_gp}</td>}
                               {coGt && (
                                 <td className="px-2 py-1">
