@@ -5,8 +5,12 @@ Web app hiển thị báo cáo tồn kho theo khối / BU / nhóm SP, cùng form
 
 - Bảng chính: phân loại theo HSD, hàng đang sử dụng, hết date / chờ hủy / lỗi KT, phân loại luân chuyển (CLC),
   GV bán TB, hệ số tồn kho, so sánh kỳ trước và 3 kỳ trước. Bấm vào ô số để xem chi tiết lô.
+- Hàng 5 thẻ KPI: **Cận date** (HSD 6-12 tháng + dưới 6 tháng), **Hàng hết date, hỏng** (chỉ hàng hết date / hỏng,
+  không gồm chờ hủy và lỗi / KT; vượt `NGUONG.pct_xau` thì báo đỏ), Chậm luân chuyển, Tồn đọng / tổng tồn, Hệ số
+  tồn kho TB. Hai tab giải trình và tab Kiểm tra dữ liệu không hiện hàng thẻ này.
 - Cảnh báo tồn đọng (xu hướng 4 kỳ) và xu hướng tồn kho theo BU, kèm biểu đồ.
-- Xuất Excel theo bố cục báo cáo gốc.
+- Xuất Excel theo bố cục báo cáo gốc (nút "Xuất Excel" nằm ở hàng bộ lọc). Header có logo công ty và tên tài khoản.
+- Toàn báo cáo (cả file Excel) hiện ngày dạng `yyyy-mm-dd`, tháng dạng `yyyy-mm`.
 
 **Stack:** React + Vite + Tailwind, Supabase (project DA).
 
@@ -42,7 +46,10 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   lọc được bằng "Chỉ mã warning" ở chi tiết lô và tab Báo cáo giải trình (cột `canh_bao`, migration `20261030000021_giai_trinh_canh_bao.sql`).
   Chi tiết lô gom mã theo **dòng sản phẩm** (`shared.dm_vat_tu.san_pham`, bỏ hậu tố ", phải" / ", trái", cột `dong_sp`
   của RPC `chi_tiet`, migration `20261030000026_chi_tiet_dong_sp.sql`): tick dòng mẹ = chọn mọi mã × kho của dòng đó
-  (trong danh sách đang lọc), bấm tên để thu gọn. Lọc thêm theo dòng sản phẩm và mã kho.
+  (trong danh sách đang lọc), bấm tên để thu gọn; nút "Thu gọn hết / Mở hết" áp cho mọi dòng đang hiện. Lọc thêm
+  theo dòng sản phẩm và mã kho. 4 cột đầu (Mã hàng, Mã NCC, Tên mặt hàng, Kho) cố định khi cuộn ngang. Nút **Cột**
+  ẩn / hiện từng cột (trừ Mã hàng), lựa chọn nhớ trong `localStorage['chi_tiet_lo_an_cot']`. Rê chuột vào một dòng
+  sản phẩm thì tô cả nhóm, dòng đang trỏ đậm hơn (class `.nhom-sp` trong `index.css`).
   Panel "Cần chú ý" (tab Báo cáo giải trình) có **Top 10 sản phẩm** giá trị lớn nhất: xem mọi loại thì giá trị
   mã × kho tính mỗi lô một lần (cột `gia_tri_hop` của `tong_hop_giai_trinh`). Bấm sản phẩm mở chi tiết lô gộp mọi
   loại (`chi_tiet` với `p_cot = 'can_gt'`, `p_dong_sp`, cột "Loại"); giải trình ở đó ghi vào các loại được tick
@@ -60,6 +67,9 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   Bảng chi tiết mã theo lý do có cột HSD (sớm nhất – muộn nhất khi các lô khác HSD); nhóm cận date thêm PL luân
   chuyển, nhóm chậm luân chuyển thêm PL HSD, hết date / hỏng có cả 2 (cột `hsd_min`, `hsd_max`, `pl_hsd`, `pl_ton`
   của `tong_hop_giai_trinh`, migration `20261030000031_tong_hop_hsd_pl.sql`).
+  Tab **Chi tiết giải trình** không có header và thẻ chọn loại: luôn xem mọi loại. Bảng mã × kho (× lô)
+  ở đó có số lô ở cột riêng, lọc **Trạng thái** (Chưa giải trình — mặc định, Đã giải trình, Quá tháng dự kiến, Tất cả)
+  và ô tìm theo mã hàng, mã NCC, tên mặt hàng, số lô.
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`
