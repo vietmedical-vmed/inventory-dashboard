@@ -8,8 +8,9 @@ Web app hiển thị báo cáo tồn kho theo khối / BU / nhóm SP, cùng form
 - Hàng 5 thẻ KPI: **Cận date** (HSD 6-12 tháng + dưới 6 tháng), **Hàng hết date, hỏng** (chỉ hàng hết date / hỏng,
   không gồm chờ hủy và lỗi / KT; vượt `NGUONG.pct_xau` thì báo đỏ), Chậm luân chuyển, Tồn đọng / tổng tồn, Hệ số
   tồn kho TB. Hai tab giải trình và tab Kiểm tra dữ liệu không hiện hàng thẻ này.
-- Tab Xu hướng tồn kho: bảng tổng tồn qua các kỳ theo BU → nhóm SP → loại hàng (Cận date; Hết date, chờ hủy, lỗi / KT;
-  Chậm luân chuyển) → chi tiết (HSD 6-12T / dưới 6T, hết date / chờ hủy / lỗi KT, tồn trên 24T / 12T / 06T). Số chi tiết
+- Tab Xu hướng tồn kho: bảng tổng tồn qua các kỳ theo BU → nhóm SP → cây loại hàng, dòng con cộng đúng bằng dòng mẹ:
+  Đang sử dụng (HSD trên 12T / không HSD + Cận date → HSD 6-12T, dưới 6T) + Hết date, chờ hủy, lỗi / KT (3 dòng) = tổng tồn.
+  Chậm luân chuyển (tồn trên 24T / 12T / 06T) là cách chia khác của hàng đang sử dụng: hiện riêng, chữ nghiêng, không cộng. Số chi tiết
   của các kỳ trước lấy từ snapshot gần nhất của kỳ (`ton_kho_ky` không lưu), kỳ không có snapshot thì để trống.
   Cận date và chậm luân chuyển có thể trùng lô. Tối đa 6 kỳ liên tiếp (5 kỳ trước + kỳ này, `SO_KY_XU_HUONG`; bỏ các
   kỳ đầu chưa có số liệu). Cột "% trong tổng tồn" = giá trị kỳ này / tổng tồn các nhóm đang lọc; cột "vs kỳ trước"

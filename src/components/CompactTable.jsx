@@ -38,18 +38,29 @@ export function cotTheoTab(tab, periods, tongTon) {
 }
 
 /**
- * Chia nhóm SP xuống loại hàng rồi chi tiết (tab Xu hướng). parts: loại cộng từ nhiều cột;
- * drill: mã cột chi tiết lô (bỏ trống = không drill). Cận date và CLC có thể trùng lô.
+ * Chia nhóm SP xuống loại hàng rồi chi tiết (tab Xu hướng), dạng cây: các dòng con cộng đúng bằng dòng mẹ.
+ * Tổng tồn = Đang sử dụng (HSD trên 12T + cận date) + Hết date, chờ hủy, lỗi / KT.
+ * Chậm luân chuyển là một cách chia khác của hàng đang sử dụng: hiện riêng, không cộng vào tổng (khongCong).
+ * parts: dòng cộng từ nhiều cột; drill: mã cột chi tiết lô (bỏ trống = không drill).
  */
 const PHAN_LOAI = [
   {
-    key: 'can_date',
-    label: 'Cận date',
-    color: 'var(--st-warning)',
-    parts: ['hsd_6_12t', 'hsd_duoi_6t'],
+    key: 'dang_sd',
+    label: 'Đang sử dụng',
+    color: 'var(--s1)',
+    drill: 'dang_sd',
     con: [
-      { key: 'hsd_6_12t', label: 'HSD 6-12 tháng', drill: 'hsd_6_12t' },
-      { key: 'hsd_duoi_6t', label: 'HSD dưới 6 tháng', drill: 'hsd_duoi_6t' },
+      { key: 'hsd_tren_12t', label: 'HSD trên 12T / không HSD', drill: 'hsd_tren_12t' },
+      {
+        key: 'can_date',
+        label: 'Cận date',
+        color: 'var(--st-warning)',
+        parts: ['hsd_6_12t', 'hsd_duoi_6t'],
+        con: [
+          { key: 'hsd_6_12t', label: 'HSD 6-12 tháng', drill: 'hsd_6_12t' },
+          { key: 'hsd_duoi_6t', label: 'HSD dưới 6 tháng', drill: 'hsd_duoi_6t' },
+        ],
+      },
     ],
   },
   {
@@ -66,6 +77,8 @@ const PHAN_LOAI = [
   {
     key: 'clc',
     label: 'Chậm luân chuyển',
+    ghiChu: 'nằm trong đang sử dụng, không cộng',
+    khongCong: true,
     color: 'var(--st-clc)',
     drill: 'clc',
     con: [
@@ -193,6 +206,32 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
     )
   }
 
+  // Dòng của 1 nút trong cây loại hàng dưới nhóm SP r (và các con đang mở), thụt theo độ sâu
+  const dongCay = (l, sau, kn, r, g) => {
+    const kl = `${kn}|${l.key}`
+    const coCon = !!l.con?.length
+    const moL = coCon && moNhom.has(kl)
+    const pl = 56 + sau * 20
+    return [
+      <tr key={kl} className={`bg-white text-[12px] hover:bg-blue-50/40 ${sau ? 'text-slate-500' : 'text-slate-600'} ${l.khongCong ? 'italic' : ''}`}>
+        <td className="sticky left-0 z-[1] bg-white py-1 pr-3" style={{ paddingLeft: coCon ? pl : pl + 17 }}>
+          {coCon ? (
+            <button className="flex items-center gap-1.5 text-left hover:text-blue-600" onClick={() => setMoNhom((s) => lat(s, kl))} aria-expanded={moL}>
+              <ChevronRight size={11} className={`text-slate-400 transition-transform ${moL ? 'rotate-90' : ''}`} />
+              {l.color && <span className="h-2 w-2 rounded-sm" style={{ background: l.color }} aria-hidden />}
+              {l.label}
+              {l.ghiChu && <span className="text-[10px] font-normal text-slate-400">({l.ghiChu})</span>}
+            </button>
+          ) : (
+            l.label
+          )}
+        </td>
+        {cols.map((c) => o(dongLoai(l, r, periods, g.bu, r.nhom_sp), c, 'loai', g.bu, r.nhom_sp, g.ten, r.ten, { drill: l.drill, label: l.label }))}
+      </tr>,
+      ...(moL ? l.con.flatMap((x) => dongCay(x, sau + 1, kn, r, g)) : []),
+    ]
+  }
+
   return (
     <div className="scroll-shadow overflow-x-auto">
       <table className="min-w-full text-[13px]">
@@ -245,32 +284,7 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
                           </td>
                           {cols.map((c) => o(r, c, 'nhom', g.bu, r.nhom_sp, g.ten, r.ten))}
                         </tr>
-                        {moN &&
-                          PHAN_LOAI.map((l) => {
-                            const kl = `${kn}|${l.key}`
-                            const moL = moNhom.has(kl)
-                            return (
-                              <Fragment key={l.key}>
-                                <tr className="bg-white text-[12px] text-slate-600 hover:bg-blue-50/40">
-                                  <td className="sticky left-0 z-[1] bg-white py-1 pl-14 pr-3">
-                                    <button className="flex items-center gap-1.5 text-left hover:text-blue-600" onClick={() => setMoNhom((s) => lat(s, kl))} aria-expanded={moL}>
-                                      <ChevronRight size={11} className={`text-slate-400 transition-transform ${moL ? 'rotate-90' : ''}`} />
-                                      <span className="h-2 w-2 rounded-sm" style={{ background: l.color }} aria-hidden />
-                                      {l.label}
-                                    </button>
-                                  </td>
-                                  {cols.map((c) => o(dongLoai(l, r, periods, g.bu, r.nhom_sp), c, 'loai', g.bu, r.nhom_sp, g.ten, r.ten, { drill: l.drill, label: l.label }))}
-                                </tr>
-                                {moL &&
-                                  l.con.map((x) => (
-                                    <tr key={x.key} className="bg-white text-[12px] text-slate-500 hover:bg-blue-50/40">
-                                      <td className="sticky left-0 z-[1] bg-white py-1 pl-[88px] pr-3">{x.label}</td>
-                                      {cols.map((c) => o(dongLoai(x, r, periods, g.bu, r.nhom_sp), c, 'loai', g.bu, r.nhom_sp, g.ten, r.ten, { drill: x.drill, label: x.label }))}
-                                    </tr>
-                                  ))}
-                              </Fragment>
-                            )
-                          })}
+                        {moN && PHAN_LOAI.flatMap((l) => dongCay(l, 0, kn, r, g))}
                       </Fragment>
                     )
                   })}
