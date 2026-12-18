@@ -10,7 +10,10 @@ Web app hiển thị báo cáo tồn kho theo khối / BU / nhóm SP, cùng form
   tồn kho TB. Hai tab giải trình và tab Kiểm tra dữ liệu không hiện hàng thẻ này.
 - Tab Xu hướng tồn kho: bảng tổng tồn qua các kỳ theo BU → nhóm SP → cây loại hàng, dòng con cộng đúng bằng dòng mẹ:
   Đang sử dụng (HSD trên 12T / không HSD + Cận date → HSD 6-12T, dưới 6T) + Hết date, chờ hủy, lỗi / KT (3 dòng) = tổng tồn.
-  Chậm luân chuyển (tồn trên 24T / 12T / 06T) là cách chia khác của hàng đang sử dụng: hiện riêng, chữ nghiêng, không cộng. Số chi tiết
+  Chậm luân chuyển (tồn trên 24T / 12T / 06T) là cách chia khác của hàng đang sử dụng: hiện riêng, chữ nghiêng, không cộng.
+  Bấm số bất kỳ (mọi dòng, mọi kỳ) mở chi tiết lô tương ứng; kỳ cũ mở theo snapshot của kỳ đó và chỉ xem, không giải trình
+  (`drill.ky`). Dòng Cận date dùng `chi_tiet` với `p_cot = 'can_date'` (migration `20261030000033_chi_tiet_can_date.sql`).
+  Ô bảng nhiệt hệ số mở lô đang sử dụng của kỳ. Số chi tiết
   của các kỳ trước lấy từ snapshot gần nhất của kỳ (`ton_kho_ky` không lưu), kỳ không có snapshot thì để trống.
   Cận date và chậm luân chuyển có thể trùng lô. Tối đa 6 kỳ liên tiếp (5 kỳ trước + kỳ này, `SO_KY_XU_HUONG`; bỏ các
   kỳ đầu chưa có số liệu). Cột "% trong tổng tồn" = giá trị kỳ này / tổng tồn các nhóm đang lọc; cột "vs kỳ trước"

@@ -18,7 +18,8 @@ export function cotTheoTab(tab, periods, tongTon) {
   switch (tab) {
     case 'so_sanh':
       return [
-        ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtNgay(p.ky), sub: p.nguon === 'Chưa có số liệu' ? 'chưa có' : null, val: (r) => r.lich_su[i], fmt: 'tr', muted: true })),
+        // kỳ cũ: bấm số mở chi tiết lô theo snapshot của kỳ (snap), chỉ xem
+        ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtNgay(p.ky), sub: p.nguon === 'Chưa có số liệu' ? 'chưa có' : null, val: (r) => r.lich_su[i], fmt: 'tr', muted: true, drill: p.snap ? null : undefined, snap: p.snap })),
         { key: 'tong_kd', label: 'Kỳ này', val: (r) => r.tong_kd, fmt: 'tr', strong: true, drill: null },
         // tỷ trọng kỳ này trong tổng tồn các nhóm đang xem (theo bộ lọc BU / nhóm SP)
         { key: 'ty_trong', label: '% trong tổng tồn', val: (r) => (tongTon && r.tong_kd != null ? r.tong_kd / tongTon : null), fmt: 'pct' },
@@ -56,6 +57,7 @@ const PHAN_LOAI = [
         label: 'Cận date',
         color: 'var(--st-warning)',
         parts: ['hsd_6_12t', 'hsd_duoi_6t'],
+        drill: 'can_date',
         con: [
           { key: 'hsd_6_12t', label: 'HSD 6-12 tháng', drill: 'hsd_6_12t' },
           { key: 'hsd_duoi_6t', label: 'HSD dưới 6 tháng', drill: 'hsd_duoi_6t' },
@@ -176,7 +178,7 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
   // sub: dòng loại / chi tiết dưới nhóm SP: { drill, label }; cột drill toàn bộ (tong_kd) thì drill theo loại
   const o = (r, c, level, bu, nhom, buTen, nhomTen, sub) => {
     const v = c.val(r)
-    const cot = sub ? sub.drill : c.drill
+    const cot = c.drill === undefined ? undefined : sub ? sub.drill : c.drill
     const click = onDrill && c.drill !== undefined && cot !== undefined && typeof v === 'number' && Math.abs(v) >= 0.5
     const mx = level === 'khoi' ? 0 : maxes[level]?.[c.key]
     const w = c.bar && mx > 0 && v > 0 ? Math.min(100, (v / mx) * 100) : 0
@@ -195,7 +197,20 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
         key={c.key}
         style={style}
         className={`num whitespace-nowrap px-3 py-2 text-right ${c.strong ? 'font-semibold text-slate-900' : ''} ${c.muted ? 'text-slate-500' : ''} ${warn ? 'bg-red-50 font-semibold text-red-700' : ''} ${click ? 'cursor-pointer hover:text-blue-600 hover:underline' : ''}`}
-        onClick={click ? () => onDrill({ bu, nhom, buTen, nhomTen, cot, label: sub ? sub.label : c.label }) : undefined}
+        onClick={
+          click
+            ? () =>
+                onDrill({
+                  bu,
+                  nhom,
+                  buTen,
+                  nhomTen,
+                  cot,
+                  label: [sub ? sub.label : c.snap ? 'Tồn kho' : c.label, c.snap && `kỳ ${c.label} (snapshot ${fmtNgay(c.snap)})`].filter(Boolean).join(' · '),
+                  ky: c.snap,
+                })
+            : undefined
+        }
         title={warn ? 'Vượt ngưỡng cảnh báo' : click ? 'Xem chi tiết lô' : undefined}
       >
         <GiaTri c={c} v={v} />

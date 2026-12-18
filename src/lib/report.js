@@ -418,6 +418,7 @@ export async function taiBaoCao(cycledate, khoi, snapshots) {
       const boSung = tuBaoCao(r).filter((e) => thieu.includes(e.chi_tieu))
       return {
         ky: k,
+        snap, // snapshot dùng cho kỳ (xem chi tiết lô của kỳ cũ)
         nguon: !stored.length
           ? `Ước tính từ snapshot ${fmtNgay(snap)}`
           : thieu.some((ct) => CHI_TIEU.includes(ct))

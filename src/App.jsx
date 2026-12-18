@@ -611,13 +611,14 @@ function Dashboard({ user, onDangXuat }) {
             )}
 
             {tab === 'so_sanh' && (
-              <HeSoTonKho khoiTen={view.model.khoiTen} model={view.modelXh} periods={view.periodsXh} nhanKy={view.nhanKyXh} heSoTc={heSoTheo} />
+              <HeSoTonKho khoiTen={view.model.khoiTen} model={view.modelXh} periods={view.periodsXh} nhanKy={view.nhanKyXh} heSoTc={heSoTheo} onDrill={onDrill} />
             )}
           </>
         )}
       </main>
 
-      {drill && <DetailDrawer drill={drill} cycledate={cycledate} khoi={khoi} onClose={closeDrill} />}
+      {/* drill.ky: snapshot của kỳ cũ (tab Xu hướng), chỉ xem, không giải trình */}
+      {drill && <DetailDrawer drill={drill} cycledate={drill.ky || cycledate} khoi={khoi} onClose={closeDrill} />}
       {heSoDangMo && (
         <GiaiTrinhHeSoDrawer
           d={heSoDangMo}

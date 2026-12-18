@@ -45,7 +45,7 @@ function DeltaHs({ v }) {
 /**
  * heSoTc: Map 'bu|nhom_sp' -> { he_so_tc } (dongHeSo trong HeSoTieuChuan); nhóm không có thì dùng NGUONG.he_so.
  */
-export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc }) {
+export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc, onDrill }) {
   const [dong, setDong] = useState(() => new Set())
   const bus = model.bus.map((g) => {
     const nhom = g.nhom
@@ -81,14 +81,28 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc }) {
       return n
     })
 
-  // Ô hệ số của 1 kỳ; tc = null (dòng BU / khối): không tô màu
-  const oKy = (ten, v, ct, i, tc, dam) => {
+  // Ô hệ số của 1 kỳ; tc = null (dòng BU / khối): không tô màu.
+  // d: { bu, nhom, buTen, nhomTen } để bấm mở chi tiết lô đang sử dụng của kỳ (kỳ cũ theo snapshot của kỳ, chỉ xem)
+  const oKy = (ten, v, ct, i, tc, dam, d) => {
     const m = mucCua(v, tc)
     const nay = i === nKy - 1
+    const snap = nay ? undefined : periods[i]?.snap
+    const bam = onDrill && v != null && (nay || snap)
     return (
       <td
         key={i}
-        className={`num whitespace-nowrap px-2 py-1 text-center ${dam ? 'font-semibold' : ''} ${nay ? 'border-x-2 border-slate-300' : ''}`}
+        onClick={
+          bam
+            ? () =>
+                onDrill({
+                  ...d,
+                  cot: 'dang_sd',
+                  label: ['Hàng đang sử dụng (tử số hệ số)', snap && `kỳ ${nhanKy[i]} (snapshot ${fmtNgay(snap)})`].filter(Boolean).join(' · '),
+                  ky: snap,
+                })
+            : undefined
+        }
+        className={`num whitespace-nowrap px-2 py-1 text-center ${dam ? 'font-semibold' : ''} ${nay ? 'border-x-2 border-slate-300' : ''} ${bam ? 'cursor-pointer hover:underline' : ''}`}
         title={[
           `${ten} · ${nhanKy[i]}`,
           `Hệ số: ${fmtHs(v) || 'chưa có'}${tc ? ` (tiêu chuẩn ${fmtHs(tc)})` : ''}`,
@@ -112,7 +126,7 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc }) {
   return (
     <Panel
       title="Hệ số tồn kho TB theo nhóm SP"
-      subtitle={`Khối ${khoiTen} · tồn đang SD / GV bán TB tháng · ${nKy} kỳ · kỳ này ${tongVuot} nhóm vượt hệ số tiêu chuẩn · rê chuột vào ô để xem tồn và GV bán`}
+      subtitle={`Khối ${khoiTen} · tồn đang SD / GV bán TB tháng · ${nKy} kỳ · kỳ này ${tongVuot} nhóm vượt hệ số tiêu chuẩn · rê chuột vào ô để xem tồn và GV bán, bấm ô để xem lô`}
       right={
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
           {MUC.map((m) => (
@@ -156,7 +170,7 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc }) {
                       </button>
                     </td>
                     <td />
-                    {b.values.map((v, i) => oKy(`BU ${b.ten}`, v, b.chiTiet[i], i, null, true))}
+                    {b.values.map((v, i) => oKy(`BU ${b.ten}`, v, b.chiTiet[i], i, null, true, { bu: b.bu, buTen: b.ten }))}
                     <td className="num whitespace-nowrap px-3 py-1.5 text-right">
                       <DeltaHs v={chenh(b.values)} />
                     </td>
@@ -168,7 +182,7 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc }) {
                         <td className="num whitespace-nowrap px-3 py-1 text-right text-slate-500">
                           {n.coTc ? fmtHs(n.tc) : <span className="text-slate-300" title={`Chưa có tiêu chuẩn, so ngưỡng chung ${NGUONG.he_so}`}>({NGUONG.he_so})</span>}
                         </td>
-                        {n.values.map((v, i) => oKy(n.ten, v, n.chiTiet[i], i, n.tc, false))}
+                        {n.values.map((v, i) => oKy(n.ten, v, n.chiTiet[i], i, n.tc, false, { bu: b.bu, buTen: b.ten, nhom: n.key, nhomTen: n.ten }))}
                         <td className="num whitespace-nowrap px-3 py-1 text-right">
                           <DeltaHs v={chenh(n.values)} />
                         </td>
@@ -180,7 +194,7 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc }) {
             <tr className="border-t border-blue-100 bg-blue-50 font-bold text-slate-900">
               <td className="whitespace-nowrap px-3 py-1.5">Tổng khối</td>
               <td />
-              {khoi.map((v, i) => oKy('Tổng khối', v, khoiCt[i], i, null, true))}
+              {khoi.map((v, i) => oKy('Tổng khối', v, khoiCt[i], i, null, true, {}))}
               <td className="num whitespace-nowrap px-3 py-1.5 text-right">
                 <DeltaHs v={chenh(khoi)} />
               </td>

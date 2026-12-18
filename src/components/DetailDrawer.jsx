@@ -437,7 +437,8 @@ export default function DetailDrawer({ drill, cycledate, khoi, onClose }) {
   const [q, setQ] = useState(drill.tim || '')
   // Giải trình theo mã × kho, chỉ cho 5 nhóm cận date / hết date / CLC, hoặc màn gộp mọi nhóm đó
   const gop = drill.cot === LOAI_GOP
-  const coGt = gop || LOAI_GIAI_TRINH.has(drill.cot)
+  // Kỳ cũ (drill.ky, tab Xu hướng): chỉ xem lô, không giải trình
+  const coGt = !drill.ky && (gop || LOAI_GIAI_TRINH.has(drill.cot))
   const [gt, setGt] = useState(() => new Map())
   const [gtErr, setGtErr] = useState(null)
   const [chon, setChon] = useState(() => new Set())
