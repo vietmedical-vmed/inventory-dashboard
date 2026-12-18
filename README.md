@@ -8,7 +8,10 @@ Web app hiển thị báo cáo tồn kho theo khối / BU / nhóm SP, cùng form
 - Hàng 5 thẻ KPI: **Cận date** (HSD 6-12 tháng + dưới 6 tháng), **Hàng hết date, hỏng** (chỉ hàng hết date / hỏng,
   không gồm chờ hủy và lỗi / KT; vượt `NGUONG.pct_xau` thì báo đỏ), Chậm luân chuyển, Tồn đọng / tổng tồn, Hệ số
   tồn kho TB. Hai tab giải trình và tab Kiểm tra dữ liệu không hiện hàng thẻ này.
-- Cảnh báo tồn đọng (xu hướng 4 kỳ) và xu hướng tồn kho theo BU, kèm biểu đồ.
+- Tab Xu hướng tồn kho: bảng tổng tồn qua các kỳ theo BU → nhóm SP → loại hàng (Cận date; Hết date, chờ hủy, lỗi / KT;
+  Chậm luân chuyển) → chi tiết (HSD 6-12T / dưới 6T, hết date / chờ hủy / lỗi KT, tồn trên 24T / 12T / 06T). Số chi tiết
+  của các kỳ trước lấy từ snapshot gần nhất của kỳ (`ton_kho_ky` không lưu), kỳ không có snapshot thì để trống.
+  Cận date và chậm luân chuyển có thể trùng lô. Kèm cảnh báo tồn đọng (xu hướng 4 kỳ) và hệ số tồn kho.
 - Xuất Excel theo bố cục báo cáo gốc (nút "Xuất Excel" nằm ở hàng bộ lọc). Header có logo công ty và tên tài khoản.
 - Toàn báo cáo (cả file Excel) hiện ngày dạng `yyyy-mm-dd`, tháng dạng `yyyy-mm`.
 
@@ -80,7 +83,7 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   `tong_hop_giai_trinh` trả thêm `trang_thai_gt` (`chua` / `moi` / `cap_nhat` / `giu` / `qua_han`), `thang_gt`,
   `noi_dung_cu`, `thang_du_kien_cu`, `thang_gt_cu`, `moi_phat_sinh`. Xoá giải trình khi còn giải trình kế thừa thì ghi
   dòng chặn (`noi_dung = ''`). Mọi lần ghi / sửa / xoá lưu ở `app_inventory.giai_trinh_log` (trigger, kèm nội dung cũ
-  và cờ quá hạn). Tab Tổng quan có bảng **Giải trình so với kỳ trước** (theo BU, chọn BU thì theo nhóm SP): mới phát
+  và cờ quá hạn). Tab Tổng quan có bảng **Giải trình so với kỳ trước** (theo BU, mở xuống nhóm SP): mới phát
   sinh, quá hạn, chưa GT từ kỳ trước, đã cập nhật, giải trình mới, đã thực hiện, giữ nguyên; bấm số mở tab Chi tiết
   giải trình đã lọc trạng thái đó.
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,

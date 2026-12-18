@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import StackedBars from './StackedBars'
 import { NGUONG } from './CompactTable'
 import { AlertTriangle, Panel, TH } from './ui'
-import { fmtNgay, pct } from '../lib/report'
+import { fmtNgay } from '../lib/report'
 import { fmtHs, fmtPct, fmtTr } from '../lib/format'
 
 const td = 'num whitespace-nowrap px-3 py-1.5 text-right'
@@ -76,56 +76,6 @@ export function CanhBaoTonDong({ khoiTen, cot, nhanKy }) {
             </tr>
           )
         })}
-      </Bang>
-    </Panel>
-  )
-}
-
-export function XuHuongBu({ khoiTen, model, periods, nhanKy }) {
-  const dong = model.bus.map((g) => ({
-    bu: g.bu,
-    ten: g.ten,
-    values: [...periods.map((p) => p.bang.get(g.bu, '', 'tong_kd')), g.tong.tong_kd],
-  }))
-  const tong = [...periods.map((p) => p.bang.get('', '', 'tong_kd')), model.khoi.tong_kd]
-  const series = dong.map((d, i) => ({ key: d.bu, label: d.ten, color: BU_COLORS[i] || 'var(--muted)', values: d.values }))
-
-  return (
-    <Panel title="Xu hướng tồn kho theo BU" subtitle={`Khối ${khoiTen} · hàng đang KD · triệu VNĐ`}>
-      <div className="px-4 pb-2 pt-3">
-        <StackedBars categories={nhanKy} series={series} height={220} />
-      </div>
-      <Bang head={['BU', ...nhanKy]}>
-        {dong.map((d, i) => (
-          <tr key={d.bu} className={`text-slate-700 ${i % 2 ? 'bg-slate-50/50' : 'bg-white'} hover:bg-blue-50/40`}>
-            <td className="whitespace-nowrap px-3 py-1.5">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: BU_COLORS[i] }} aria-hidden />
-                {d.ten}
-              </span>
-            </td>
-            {d.values.map((v, j) => <td key={j} className={td}>{fmtTr(v)}</td>)}
-          </tr>
-        ))}
-        <tr className="border-t border-blue-100 bg-blue-50 font-bold text-slate-900">
-          <td className="whitespace-nowrap px-3 py-1.5">Tổng khối</td>
-          {tong.map((v, j) => <td key={j} className={td}>{fmtTr(v)}</td>)}
-        </tr>
-        <tr className="bg-white text-slate-600">
-          <td className="whitespace-nowrap px-3 py-1.5">So tháng trước</td>
-          {tong.map((v, j) => (
-            <td key={j} className={td}>
-              {j ? (
-                <>
-                  <Delta v={v != null && tong[j - 1] != null ? v - tong[j - 1] : null} tr />
-                  <div className="text-[11px]"><Delta v={pct(v, tong[j - 1])} /></div>
-                </>
-              ) : (
-                ''
-              )}
-            </td>
-          ))}
-        </tr>
       </Bang>
     </Panel>
   )

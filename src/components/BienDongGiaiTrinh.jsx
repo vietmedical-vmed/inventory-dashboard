@@ -17,33 +17,39 @@ const rong = () => Object.fromEntries(BIEN_DONG_GT.map((b) => [b.key, { n: 0, gt
 
 export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }) {
   const [moXl, setMoXl] = useState(false)
-  const theoNhom = bu !== 'all'
+  // BU đang mở xuống nhóm SP; đang lọc 1 BU thì luôn mở
+  const [moBu, setMoBu] = useState(() => new Set())
   const trongLoc = (r) => (bu === 'all' || r.bu === bu) && (nhom === 'all' || r.nhom_sp === nhom)
   const xl = useMemo(() => (daXuLy || []).filter((r) => r.ket_qua === 'da_xu_ly' && trongLoc(r)), [daXuLy, bu, nhom]) // eslint-disable-line react-hooks/exhaustive-deps
   const chuyen = useMemo(() => (daXuLy || []).filter((r) => r.ket_qua === 'chuyen_loai' && trongLoc(r)).length, [daXuLy, bu, nhom]) // eslint-disable-line react-hooks/exhaustive-deps
   const kyTruoc = daXuLy?.[0]?.ky_truoc
 
+  // dong: BU, mỗi BU có các nhóm SP (con)
   const { tong, dong } = useMemo(() => {
     const t = rong()
     const m = new Map()
+    const them = (o, k, r) => {
+      o.c[k].n++
+      o.c[k].gt += r.gia_tri
+    }
     const cong = (r, k) => {
-      const khoa = theoNhom ? `${r.bu}|${r.nhom_sp}` : r.bu
-      if (!m.has(khoa)) m.set(khoa, { khoa, bu: r.bu, nhom_sp: theoNhom ? r.nhom_sp : null, c: rong() })
-      const c = m.get(khoa).c[k]
-      c.n++
-      c.gt += r.gia_tri
+      if (!m.has(r.bu)) m.set(r.bu, { khoa: r.bu, bu: r.bu, nhom_sp: null, c: rong(), con: new Map() })
+      const b = m.get(r.bu)
+      if (!b.con.has(r.nhom_sp)) b.con.set(r.nhom_sp, { khoa: `${r.bu}|${r.nhom_sp}`, bu: r.bu, nhom_sp: r.nhom_sp, c: rong() })
+      them(b, k, r)
+      them(b.con.get(r.nhom_sp), k, r)
       t[k].n++
       t[k].gt += r.gia_tri
     }
     for (const r of rows || []) if (trongLoc(r)) cong(r, bienDongCua(r))
     for (const r of xl) cong(r, 'da_xu_ly')
-    const dong = [...m.values()].sort((a, b) =>
-      theoNhom
-        ? ten.thuTuNhom(a.bu, a.nhom_sp) - ten.thuTuNhom(b.bu, b.nhom_sp)
-        : ten.thuTu(a.bu) - ten.thuTu(b.bu),
-    )
+    const dong = [...m.values()]
+      .sort((a, b) => ten.thuTu(a.bu) - ten.thuTu(b.bu))
+      .map((b) => ({ ...b, con: [...b.con.values()].sort((x, y) => ten.thuTuNhom(x.bu, x.nhom_sp) - ten.thuTuNhom(y.bu, y.nhom_sp)) }))
     return { tong: t, dong }
-  }, [rows, xl, bu, nhom, theoNhom, ten]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, xl, bu, nhom, ten]) // eslint-disable-line react-hooks/exhaustive-deps
+  const laMo = (b) => bu !== 'all' || moBu.has(b)
+  const tatCaMo = bu !== 'all' || (dong.length > 0 && dong.every((d) => moBu.has(d.bu)))
 
   const tongGt = BIEN_DONG_GT.reduce((s, b) => s + tong[b.key].gt, 0)
   const canXem = BIEN_DONG_GT.filter((b) => CAN_XEM.has(b.key)).reduce((s, b) => s + tong[b.key].n, 0)
@@ -115,7 +121,19 @@ export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }
             <table className="min-w-full text-[12px]">
               <thead className="bg-slate-50">
                 <tr>
-                  <th className={`${TH} text-left`}>{theoNhom ? 'Nhóm SP' : 'BU'}</th>
+                  <th className={`${TH} text-left normal-case tracking-normal`}>
+                    {bu === 'all' ? (
+                      <button
+                        type="button"
+                        className="text-[12px] font-semibold text-blue-600 hover:underline"
+                        onClick={() => setMoBu(tatCaMo ? new Set() : new Set(dong.map((d) => d.bu)))}
+                      >
+                        {tatCaMo ? '− Thu gọn tất cả' : '+ Mở tất cả nhóm SP'}
+                      </button>
+                    ) : (
+                      'BU / Nhóm SP'
+                    )}
+                  </th>
                   {BIEN_DONG_GT.map((b) => (
                     <th key={b.key} className={`${TH} whitespace-nowrap text-right ${b.key === 'giu' ? 'text-slate-400' : ''}`}>
                       <span className="mr-1 inline-block h-2 w-2 rounded-sm align-middle" style={{ background: b.mau }} aria-hidden />
@@ -125,12 +143,33 @@ export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }
                 </tr>
               </thead>
               <tbody>
-                {dong.map((d) => {
+                {dong.flatMap((b) => [b, ...(laMo(b.bu) ? b.con : [])]).map((d) => {
                   const coThayDoi = BIEN_DONG_GT.some((b) => b.key !== 'giu' && d.c[b.key].n > 0)
+                  const laBu = d.nhom_sp == null
                   return (
-                    <tr key={d.khoa} className={`border-t border-slate-100 ${coThayDoi ? '' : 'text-slate-400'}`}>
-                      <td className="whitespace-nowrap px-3 py-1.5 font-medium">
-                        {theoNhom ? ten.nhom(d.bu, d.nhom_sp) : ten.bu(d.bu)}
+                    <tr
+                      key={d.khoa}
+                      className={`border-t border-slate-100 ${laBu ? 'bg-white font-semibold' : 'text-[12px]'} ${coThayDoi ? '' : 'text-slate-400'}`}
+                    >
+                      <td className={`whitespace-nowrap py-1.5 pr-3 ${laBu ? 'pl-3' : 'pl-9 font-normal'}`}>
+                        {laBu ? (
+                          <button
+                            type="button"
+                            className="flex items-center gap-1.5 hover:text-blue-600"
+                            onClick={() => setMoBu((s) => {
+                              const n = new Set(s)
+                              n.has(d.bu) ? n.delete(d.bu) : n.add(d.bu)
+                              return n
+                            })}
+                            aria-expanded={laMo(d.bu)}
+                            disabled={bu !== 'all'}
+                          >
+                            <ChevronRight size={13} className={`text-slate-400 transition-transform ${laMo(d.bu) ? 'rotate-90' : ''}`} />
+                            {ten.bu(d.bu)}
+                          </button>
+                        ) : (
+                          ten.nhom(d.bu, d.nhom_sp)
+                        )}
                       </td>
                       {BIEN_DONG_GT.map((b) => {
                         const c = d.c[b.key]

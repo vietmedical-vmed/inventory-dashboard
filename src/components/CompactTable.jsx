@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { fmtNgay } from '../lib/report'
+import { fmtNgay, pct } from '../lib/report'
 import { fmtHs, fmtPct, fmtTr } from '../lib/format'
 import { ChevronRight, TH } from './ui'
 
@@ -30,6 +30,56 @@ export function cotTheoTab(tab, periods) {
     default:
       return []
   }
+}
+
+/**
+ * Chia nhóm SP xuống loại hàng rồi chi tiết (tab Xu hướng). parts: loại cộng từ nhiều cột;
+ * drill: mã cột chi tiết lô (bỏ trống = không drill). Cận date và CLC có thể trùng lô.
+ */
+const PHAN_LOAI = [
+  {
+    key: 'can_date',
+    label: 'Cận date',
+    color: 'var(--st-warning)',
+    parts: ['hsd_6_12t', 'hsd_duoi_6t'],
+    con: [
+      { key: 'hsd_6_12t', label: 'HSD 6-12 tháng', drill: 'hsd_6_12t' },
+      { key: 'hsd_duoi_6t', label: 'HSD dưới 6 tháng', drill: 'hsd_duoi_6t' },
+    ],
+  },
+  {
+    key: 'xau',
+    label: 'Hết date, chờ hủy, lỗi / KT',
+    color: 'var(--st-critical)',
+    drill: 'xau',
+    con: [
+      { key: 'het_han', label: 'Hàng hết date, hỏng', drill: 'het_han' },
+      { key: 'cho_huy', label: 'Hàng đã duyệt chờ hủy', drill: 'cho_huy' },
+      { key: 'loi_kt', label: 'Hàng lỗi / KT', drill: 'loi_kt' },
+    ],
+  },
+  {
+    key: 'clc',
+    label: 'Chậm luân chuyển',
+    color: 'var(--st-clc)',
+    drill: 'clc',
+    con: [
+      { key: 'clc_tren_24t', label: 'Tồn kho trên 24T', drill: 'clc_tren_24t' },
+      { key: 'clc_tren_12t', label: 'Tồn kho trên 12T', drill: 'clc_tren_12t' },
+      { key: 'clc_tren_06t', label: 'Tồn kho trên 06T', drill: 'clc_tren_06t' },
+    ],
+  },
+]
+
+const congNull = (vs) => (vs.every((v) => v == null) ? null : vs.reduce((s, v) => s + (v || 0), 0))
+
+/** Dòng của 1 loại / chi tiết dưới nhóm SP: kỳ này từ dòng nhóm r, các kỳ trước từ bảng của kỳ. */
+function dongLoai(l, r, periods, bu, nhom) {
+  const keys = l.parts || [l.key]
+  const cur = congNull(keys.map((k) => r[k]))
+  const lich_su = periods.map((p) => congNull(keys.map((k) => p.bang.get(bu, nhom, k))))
+  const truoc = lich_su[lich_su.length - 1]
+  return { tong_kd: cur, lich_su, ky_truoc: truoc, pct_ky_truoc: pct(cur, truoc), pct_dang_sd_2t: null, pct_xau_2t: null }
 }
 
 function Spark({ values }) {
@@ -77,6 +127,13 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
     return cotTheoTab(tab, periods).filter((c) => c.fmt === 'spark' || rows.some((r) => c.val(r) != null))
   }, [tab, periods, model])
   const [mo, setMo] = useState(() => new Set())
+  // nhóm SP đang mở loại hàng ('bu|nhom') và loại đang mở chi tiết ('bu|nhom|loai')
+  const [moNhom, setMoNhom] = useState(() => new Set())
+  const lat = (set, k) => {
+    const n = new Set(set)
+    n.has(k) ? n.delete(k) : n.add(k)
+    return n
+  }
   const tatCaMo = mo.size === model.bus.length
 
   // max theo cột, tách mức nhóm và mức BU để thanh dữ liệu so cùng cấp
@@ -97,9 +154,11 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
       return n
     })
 
-  const o = (r, c, level, bu, nhom, buTen, nhomTen) => {
+  // sub: dòng loại / chi tiết dưới nhóm SP: { drill, label }; cột drill toàn bộ (tong_kd) thì drill theo loại
+  const o = (r, c, level, bu, nhom, buTen, nhomTen, sub) => {
     const v = c.val(r)
-    const click = onDrill && c.drill !== undefined && typeof v === 'number' && Math.abs(v) >= 0.5
+    const cot = sub ? sub.drill : c.drill
+    const click = onDrill && c.drill !== undefined && cot !== undefined && typeof v === 'number' && Math.abs(v) >= 0.5
     const mx = level === 'khoi' ? 0 : maxes[level]?.[c.key]
     const w = c.bar && mx > 0 && v > 0 ? Math.min(100, (v / mx) * 100) : 0
     const warn = c.warn?.(r)
@@ -117,7 +176,7 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
         key={c.key}
         style={style}
         className={`num whitespace-nowrap px-3 py-2 text-right ${c.strong ? 'font-semibold text-slate-900' : ''} ${c.muted ? 'text-slate-500' : ''} ${warn ? 'bg-red-50 font-semibold text-red-700' : ''} ${click ? 'cursor-pointer hover:text-blue-600 hover:underline' : ''}`}
-        onClick={click ? () => onDrill({ bu, nhom, buTen, nhomTen, cot: c.drill, label: c.label }) : undefined}
+        onClick={click ? () => onDrill({ bu, nhom, buTen, nhomTen, cot, label: sub ? sub.label : c.label }) : undefined}
         title={warn ? 'Vượt ngưỡng cảnh báo' : click ? 'Xem chi tiết lô' : undefined}
       >
         <GiaTri c={c} v={v} />
@@ -166,12 +225,49 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
                   {cols.map((c) => o(g.tong, c, 'bu', g.bu, null, g.ten))}
                 </tr>
                 {open &&
-                  g.nhom.map((r, i) => (
-                    <tr key={r.nhom_sp} className={`text-slate-700 hover:bg-blue-50/40 ${i % 2 ? 'bg-slate-50/50' : 'bg-white'}`}>
-                      <td className={`sticky left-0 z-[1] py-1.5 pl-10 pr-3 text-slate-600 ${i % 2 ? 'bg-[#f8f9fa]' : 'bg-white'}`}>{r.ten}</td>
-                      {cols.map((c) => o(r, c, 'nhom', g.bu, r.nhom_sp, g.ten, r.ten))}
-                    </tr>
-                  ))}
+                  g.nhom.map((r, i) => {
+                    const kn = `${g.bu}|${r.nhom_sp}`
+                    const moN = moNhom.has(kn)
+                    return (
+                      <Fragment key={r.nhom_sp}>
+                        <tr className={`text-slate-700 hover:bg-blue-50/40 ${i % 2 ? 'bg-slate-50/50' : 'bg-white'}`}>
+                          <td className={`sticky left-0 z-[1] py-1.5 pl-8 pr-3 text-slate-600 ${i % 2 ? 'bg-[#f8f9fa]' : 'bg-white'}`}>
+                            <button className="flex items-center gap-1.5 text-left hover:text-blue-600" onClick={() => setMoNhom((s) => lat(s, kn))} aria-expanded={moN}>
+                              <ChevronRight size={12} className={`text-slate-400 transition-transform ${moN ? 'rotate-90' : ''}`} />
+                              {r.ten}
+                            </button>
+                          </td>
+                          {cols.map((c) => o(r, c, 'nhom', g.bu, r.nhom_sp, g.ten, r.ten))}
+                        </tr>
+                        {moN &&
+                          PHAN_LOAI.map((l) => {
+                            const kl = `${kn}|${l.key}`
+                            const moL = moNhom.has(kl)
+                            return (
+                              <Fragment key={l.key}>
+                                <tr className="bg-white text-[12px] text-slate-600 hover:bg-blue-50/40">
+                                  <td className="sticky left-0 z-[1] bg-white py-1 pl-14 pr-3">
+                                    <button className="flex items-center gap-1.5 text-left hover:text-blue-600" onClick={() => setMoNhom((s) => lat(s, kl))} aria-expanded={moL}>
+                                      <ChevronRight size={11} className={`text-slate-400 transition-transform ${moL ? 'rotate-90' : ''}`} />
+                                      <span className="h-2 w-2 rounded-sm" style={{ background: l.color }} aria-hidden />
+                                      {l.label}
+                                    </button>
+                                  </td>
+                                  {cols.map((c) => o(dongLoai(l, r, periods, g.bu, r.nhom_sp), c, 'loai', g.bu, r.nhom_sp, g.ten, r.ten, { drill: l.drill, label: l.label }))}
+                                </tr>
+                                {moL &&
+                                  l.con.map((x) => (
+                                    <tr key={x.key} className="bg-white text-[12px] text-slate-500 hover:bg-blue-50/40">
+                                      <td className="sticky left-0 z-[1] bg-white py-1 pl-[88px] pr-3">{x.label}</td>
+                                      {cols.map((c) => o(dongLoai(x, r, periods, g.bu, r.nhom_sp), c, 'loai', g.bu, r.nhom_sp, g.ten, r.ten, { drill: x.drill, label: x.label }))}
+                                    </tr>
+                                  ))}
+                              </Fragment>
+                            )
+                          })}
+                      </Fragment>
+                    )
+                  })}
               </Fragment>
             )
           })}

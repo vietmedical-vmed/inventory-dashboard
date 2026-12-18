@@ -7,7 +7,7 @@ import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
 import BienDongGiaiTrinh from './components/BienDongGiaiTrinh'
 import { GiaiTrinhHeSoDrawer, dongHeSo, tienDoLo } from './components/HeSoTieuChuan'
 import Login from './components/Login'
-import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
+import { CanhBaoTonDong, HeSoTonKho, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
 import {
   fmtNgay,
@@ -594,7 +594,6 @@ function Dashboard({ user, onDangXuat }) {
             {tab === 'so_sanh' && (
               <div className="grid gap-4 xl:grid-cols-2">
                 <CanhBaoTonDong khoiTen={view.model.khoiTen} cot={view.canhBao} nhanKy={view.nhanKy} />
-                <XuHuongBu khoiTen={view.model.khoiTen} model={view.model} periods={view.periods} nhanKy={view.nhanKy} />
                 <HeSoTonKho khoiTen={view.model.khoiTen} model={view.model} periods={view.periods} nhanKy={view.nhanKy} />
               </div>
             )}
