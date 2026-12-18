@@ -145,6 +145,9 @@ Quy tắc phân loại (giống công thức Excel):
   cách gom như file Excel để so sánh được với các kỳ đã chốt.
 - Phiên bản master dùng cho một snapshot = bản có `updated_at` mới nhất ≤ ngày snapshot (chưa có thì lấy bản sớm nhất).
 
+Chỉ dùng dữ liệu từ tháng 10/2026 (`THANG_BAT_DAU` trong `src/lib/report.js`): dữ liệu từ tháng 9/2026 trở về trước không
+chính xác nên không chọn được các tháng đó, và kỳ so sánh trước mốc này để trống (tab Xu hướng bỏ hẳn các kỳ này).
+
 Các kỳ so sánh = 3 ngày cuối tháng trước tháng của snapshot. Kỳ nào đã chốt (`ton_kho_ky`) thì dùng số chốt;
 chưa chốt thì ước tính từ snapshot gần nhất trong vòng 15 ngày trước ngày cuối tháng.
 

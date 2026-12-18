@@ -366,7 +366,7 @@ function Dashboard({ user, onDangXuat }) {
           ? [`Snapshot ${fmtNgay(cycledate)} chưa có warnington — luân chuyển tính toàn bộ là "dưới 6T", CLC = 0.`]
           : []),
         // Kỳ ước tính từ snapshot không cảnh báo; chỉ báo kỳ chưa có số liệu
-        ...data.periods.filter((p) => p.nguon === 'Chưa có số liệu').map((p) => `Kỳ ${fmtNgay(p.ky)}: ${p.nguon.toLowerCase()}.`),
+        ...data.periods.filter((p) => p.nguon === 'Chưa có số liệu' && !p.boQua).map((p) => `Kỳ ${fmtNgay(p.ky)}: ${p.nguon.toLowerCase()}.`),
       ]
     : []
 

@@ -40,6 +40,12 @@ export const fmtNgay = (s) => {
   return s ? String(s).slice(0, 10) : ''
 }
 
+/**
+ * Tháng đầu tiên có dữ liệu dùng được (yyyy-mm). Dữ liệu từ tháng 9/2026 trở về trước không chính xác:
+ * không cho chọn các tháng đó, kỳ so sánh trước mốc này coi như chưa có số liệu (boQua).
+ */
+export const THANG_BAT_DAU = '2026-10'
+
 /** Số kỳ tối đa ở tab Xu hướng tồn kho, tính cả kỳ đang xem */
 export const SO_KY_XU_HUONG = 6
 
@@ -399,6 +405,7 @@ export async function taiBaoCao(cycledate, khoi, snapshots) {
   ])
   const periods = await Promise.all(
     ky.map(async (k) => {
+      if (k.slice(0, 7) < THANG_BAT_DAU) return { ky: k, nguon: 'Chưa có số liệu', boQua: true, bang: bangKy([]) }
       const stored = daChot.filter((r) => r.ky === k)
       // Kỳ đã chốt có thể chỉ có vài chỉ tiêu (vd. chỉ tong_kd lấy từ cột "kỳ trước" của file
       // tháng sau): chỉ tiêu nào thiếu thì bổ sung từ snapshot, chỉ tiêu đã chốt giữ nguyên.
@@ -437,7 +444,7 @@ function tenHienThi(rows) {
  * (có warnington để phân loại luân chuyển/CLC). Không tháng nào đủ thì trả tất cả.
  */
 export async function layDanhSachThang() {
-  const rows = await rpc('ds_thang')
+  const rows = (await rpc('ds_thang')).filter((r) => r.thang >= THANG_BAT_DAU)
   const du = rows.filter((r) => Number(r.co_warnington) > 0)
   return du.length ? du : rows
 }
