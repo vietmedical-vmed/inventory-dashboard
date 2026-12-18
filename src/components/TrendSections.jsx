@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { NGUONG } from './CompactTable'
 import { ChevronRight, Panel, TH } from './ui'
-import { fmtNgay } from '../lib/report'
+import { fmtNgay, fmtThang } from '../lib/report'
 import { fmtHs, fmtTr } from '../lib/format'
 
 // Tab Xu hướng tồn kho: bảng nhiệt hệ số tồn kho TB (tồn đang SD / GV bán TB tháng), nhóm SP × kỳ.
@@ -210,4 +210,4 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc, onDrill })
   )
 }
 
-export const nhanCacKy = (periods, cycledate) => [...periods.map((p) => fmtNgay(p.ky)), fmtNgay(cycledate)]
+export const nhanCacKy = (periods, cycledate) => [...periods.map((p) => fmtThang(p.ky)), fmtThang(cycledate)]

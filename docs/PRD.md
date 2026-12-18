@@ -107,7 +107,7 @@ App có 5 tab: Tổng quan, Xu hướng tồn kho, Báo cáo giải trình, Chi 
 ### Xuất dữ liệu
 
 - FR-27. Nút "Xuất Excel" ở hàng bộ lọc xuất phần đang xem theo bố cục báo cáo gốc; tab giải trình xuất bảng giải trình. Tiến độ giải trình tải được CSV.
-- FR-28. Ngày hiển thị dạng `yyyy-mm-dd`, tháng dạng `yyyy-mm`, cả trong file Excel.
+- FR-28. Ngày hiển thị dạng `yyyy-mm-dd`, tháng và kỳ báo cáo dạng `yyyy-mm`, cả trong file Excel.
 
 ## Dữ liệu nguồn và quy tắc nghiệp vụ
 

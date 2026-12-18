@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fmtNgay, kyTruoc, layKiemTra } from '../lib/report'
+import { fmtNgay, fmtThang, kyTruoc, layKiemTra } from '../lib/report'
 import { fmtSo, fmtTr } from '../lib/format'
 import { taiCsv } from '../lib/exportExcel'
 import { Badge, ChevronRight, Download, LoadingBlock, TH, Upload } from './ui'
@@ -267,17 +267,17 @@ export default function DataCheck({ cycledate, khoi, onDaNap, heSo, std, onDaLuu
           <DongNguon
             ok={gvOk}
             ten="GV bán TB tháng"
-            chinh={`Kỳ ${d.gv_ban.ky ? fmtNgay(d.gv_ban.ky) : 'chưa có'} · ${d.gv_ban.so_nhom} nhóm`}
-            canLam={`Cần kỳ ${fmtNgay(kyCanChot)}: bấm Nạp file Excel với file báo cáo kỳ này`}
+            chinh={`Kỳ ${d.gv_ban.ky ? fmtThang(d.gv_ban.ky) : 'chưa có'} · ${d.gv_ban.so_nhom} nhóm`}
+            canLam={`Cần kỳ ${fmtThang(kyCanChot)}: bấm Nạp file Excel với file báo cáo kỳ này`}
           />
           <DongNguon
             ok={!!daChot}
-            ten={`Chốt kỳ ${fmtNgay(kyCanChot)}`}
+            ten={`Chốt kỳ ${fmtThang(kyCanChot)}`}
             chinh={daChot ? `Đã chốt (${daChot.nguon})` : 'Chưa chốt'}
             phu={`Các kỳ đã chốt: ${
               d.chot_ky
                 .slice(0, 3)
-                .map((c) => fmtNgay(c.ky))
+                .map((c) => fmtThang(c.ky))
                 .join(', ') || '—'
             }`}
             canLam={

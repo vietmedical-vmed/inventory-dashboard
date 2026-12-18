@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
-import { fmtNgay, pct } from '../lib/report'
+import { fmtNgay, fmtThang, pct } from '../lib/report'
 import { fmtHs, fmtPct, fmtTr } from '../lib/format'
 import { ChevronRight, TH } from './ui'
 
@@ -19,7 +19,7 @@ export function cotTheoTab(tab, periods, tongTon) {
     case 'so_sanh':
       return [
         // kỳ cũ: bấm số mở chi tiết lô theo snapshot của kỳ (snap), chỉ xem
-        ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtNgay(p.ky), sub: p.nguon === 'Chưa có số liệu' ? 'chưa có' : null, val: (r) => r.lich_su[i], fmt: 'tr', muted: true, drill: p.snap ? null : undefined, snap: p.snap })),
+        ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtThang(p.ky), sub: p.nguon === 'Chưa có số liệu' ? 'chưa có' : null, val: (r) => r.lich_su[i], fmt: 'tr', muted: true, drill: p.snap ? null : undefined, snap: p.snap })),
         { key: 'tong_kd', label: 'Kỳ này', val: (r) => r.tong_kd, fmt: 'tr', strong: true, drill: null },
         // tỷ trọng kỳ này trong tổng tồn các nhóm đang xem (theo bộ lọc BU / nhóm SP)
         { key: 'ty_trong', label: '% trong tổng tồn', val: (r) => (tongTon && r.tong_kd != null ? r.tong_kd / tongTon : null), fmt: 'pct' },
@@ -28,7 +28,7 @@ export function cotTheoTab(tab, periods, tongTon) {
         {
           key: 'vs',
           label: 'vs kỳ trước',
-          sub: p3 ? fmtNgay(p3.ky) : null,
+          sub: p3 ? fmtThang(p3.ky) : null,
           val: (r) => (r.ky_truoc == null || r.tong_kd == null ? null : { d: r.tong_kd - r.ky_truoc, p: r.pct_ky_truoc }),
           fmt: 'vs',
         },

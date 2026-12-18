@@ -23,7 +23,7 @@ Web app hiển thị báo cáo tồn kho theo khối / BU / nhóm SP, cùng form
 - Bộ lọc **Nhóm SP** chọn được nhiều nhóm cùng lúc, cả nhóm của nhiều BU (tick tên BU = chọn cả BU). Chi tiết lô chỉ
   lọc theo nhóm khi đang chọn đúng 1 nhóm.
 - Xuất Excel theo bố cục báo cáo gốc (nút "Xuất Excel" nằm ở hàng bộ lọc). Header có logo công ty và tên tài khoản.
-- Toàn báo cáo (cả file Excel) hiện ngày dạng `yyyy-mm-dd`, tháng dạng `yyyy-mm`.
+- Toàn báo cáo (cả file Excel) hiện ngày dạng `yyyy-mm-dd`, tháng và kỳ báo cáo dạng `yyyy-mm`.
 
 **Stack:** React + Vite + Tailwind, Supabase (project DA).
 
@@ -93,9 +93,9 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   `tong_hop_giai_trinh` trả thêm `trang_thai_gt` (`chua` / `moi` / `cap_nhat` / `giu` / `qua_han`), `thang_gt`,
   `noi_dung_cu`, `thang_du_kien_cu`, `thang_gt_cu`, `moi_phat_sinh`. Xoá giải trình khi còn giải trình kế thừa thì ghi
   dòng chặn (`noi_dung = ''`). Mọi lần ghi / sửa / xoá lưu ở `app_inventory.giai_trinh_log` (trigger, kèm nội dung cũ
-  và cờ quá hạn). Tab Tổng quan có bảng **Giải trình so với kỳ trước** (theo BU, mở xuống nhóm SP): mới phát
-  sinh, quá hạn, chưa GT từ kỳ trước, đã cập nhật, giải trình mới, đã thực hiện, giữ nguyên; bấm số mở tab Chi tiết
-  giải trình đã lọc trạng thái đó.
+  và cờ quá hạn). Đầu tab Chi tiết giải trình có bảng **Giải trình so với kỳ trước** (theo BU, mở xuống nhóm SP): mới phát
+  sinh, quá hạn, chưa GT từ kỳ trước, đã cập nhật, giải trình mới, đã thực hiện, giữ nguyên; bấm số thì danh sách
+  bên dưới lọc trạng thái đó.
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`

@@ -1,16 +1,16 @@
 import { Fragment, useMemo, useState } from 'react'
-import { BIEN_DONG_GT, bienDongCua, fmtNgay, fmtThang } from '../lib/report'
+import { BIEN_DONG_GT, bienDongCua, fmtThang } from '../lib/report'
 import { fmtSo, fmtTr } from '../lib/format'
 import { ChevronDown, ChevronRight, Panel, TH } from './ui'
 
-// Màn Tổng quan: giải trình so với kỳ trước. Khi họp kỳ mới chỉ cần xem các nhóm có thay đổi
+// Đầu tab Chi tiết giải trình: giải trình so với kỳ trước. Khi họp kỳ mới chỉ cần xem các nhóm có thay đổi
 // (mới phát sinh, quá hạn, chưa giải trình, vừa cập nhật / vừa giải trình, đã thực hiện);
 // "Giữ nguyên" (kế thừa, chưa tới tháng dự kiến) chưa cần quan tâm.
 // Đơn vị đếm: dòng mã × kho (× lô) trong 1 loại; một lô có thể thuộc 2 loại nên giá trị có thể tính trùng.
 
 const tr = (v) => (Math.abs(v) < 0.5 ? '0' : fmtTr(v))
 const CAN_XEM = new Set(['moi_ps', 'qua_han', 'chua_cu'])
-// Nhóm mở được ở tab Chi tiết giải trình (đã thực hiện không còn trong danh sách tồn kỳ này)
+// Nhóm mở được ở danh sách bên dưới (đã thực hiện không còn trong danh sách tồn kỳ này)
 const MO_DUOC = new Set(['moi_ps', 'qua_han', 'chua_cu', 'cap_nhat', 'moi', 'giu'])
 
 const rong = () => Object.fromEntries(BIEN_DONG_GT.map((b) => [b.key, { n: 0, gt: 0 }]))
@@ -62,7 +62,7 @@ export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }
       title="Giải trình so với kỳ trước"
       subtitle={
         kyTruoc
-          ? `Kỳ trước: ${fmtNgay(kyTruoc)} · ${fmtSo(canXem)} dòng cần xem · "Giữ nguyên" chưa cần quan tâm · bấm số để mở danh sách`
+          ? `Kỳ trước: ${fmtThang(kyTruoc)} · ${fmtSo(canXem)} dòng cần xem · "Giữ nguyên" chưa cần quan tâm · bấm số để lọc danh sách bên dưới`
           : 'Chưa có snapshot kỳ trước để so sánh'
       }
       right={
@@ -182,7 +182,7 @@ export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }
                             className={`num whitespace-nowrap px-3 py-1.5 text-right ${bam ? 'cursor-pointer hover:bg-blue-50' : ''} ${
                               c.n && CAN_XEM.has(b.key) ? 'font-semibold text-red-700' : b.key === 'giu' ? 'text-slate-400' : ''
                             }`}
-                            title={bam ? 'Bấm để mở danh sách ở tab Chi tiết giải trình' : undefined}
+                            title={bam ? 'Bấm để lọc danh sách bên dưới' : undefined}
                           >
                             {c.n ? (
                               <>

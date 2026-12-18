@@ -11,6 +11,7 @@ import { HeSoTonKho, nhanCacKy } from './components/TrendSections'
 import { AlertTriangle, Download, FilterMulti, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
 import {
   fmtNgay,
+  fmtThang,
   kyMacDinh,
   layDanhSachKhoi,
   layDanhSachSnapshot,
@@ -49,7 +50,7 @@ const TABS = [
   { key: 'excel', label: 'Tổng quan', sub: 'Tồn kho hàng đang kinh doanh theo BU / nhóm SP, bố cục như file báo cáo Excel' },
   { key: 'so_sanh', label: 'Xu hướng tồn kho', sub: 'Tổng tồn kho hàng đang KD qua các kỳ' },
   { key: 'bao_cao_gt', label: 'Báo cáo giải trình', sub: 'Giải trình gom theo lý do, kế hoạch xử lý theo tháng — dùng khi họp' },
-  { key: 'chi_tiet_gt', label: 'Chi tiết giải trình', sub: 'Top sản phẩm, mã chưa giải trình, quá tháng dự kiến và mã warning' },
+  { key: 'chi_tiet_gt', label: 'Chi tiết giải trình', sub: 'Giải trình so với kỳ trước, top sản phẩm, mã chưa giải trình, quá tháng dự kiến và mã warning' },
   { key: 'kiem_tra', label: 'Kiểm tra dữ liệu', sub: 'Độ đầy đủ của snapshot, master, GV bán và chốt kỳ', admin: true },
 ]
 
@@ -299,11 +300,17 @@ function Dashboard({ user, onDangXuat }) {
   // Tiến độ giải trình lô theo BU × nhóm SP: nhóm giải trình hết lô thì hệ số tính là đã giải trình.
   // Tải lại sau khi đóng drawer chi tiết lô (gtVer) vì có thể vừa ghi giải trình.
   const [loGt, setLoGt] = useState(() => new Map())
-  // Dòng tổng hợp giải trình (dùng cả cho bảng "Giải trình so với kỳ trước" ở Tổng quan)
+  // Dòng tổng hợp giải trình (dùng cả cho bảng "Giải trình so với kỳ trước" ở tab Chi tiết giải trình)
   const [gtRows, setGtRows] = useState(null)
+  // Giải trình kỳ trước đã thực hiện (kỳ này hết hàng)
+  const [daXuLy, setDaXuLy] = useState(null)
+  // Chỉ xoá khi đổi kỳ / khối; tải lại sau khi đóng drawer thì giữ số cũ để bảng không nhảy vị trí
+  useEffect(() => {
+    setGtRows(null)
+    setDaXuLy(null)
+  }, [cycledate, khoi])
   useEffect(() => {
     if (!cycledate || !khoi) return
-    setGtRows(null)
     layTongHopGiaiTrinh(cycledate, khoi)
       .then((r) => {
         setLoGt(tienDoLo(r))
@@ -311,23 +318,24 @@ function Dashboard({ user, onDangXuat }) {
       })
       .catch((e) => console.error(e))
   }, [cycledate, khoi, nonce, gtVer])
-  // Giải trình kỳ trước đã thực hiện (kỳ này hết hàng)
-  const [daXuLy, setDaXuLy] = useState(null)
   useEffect(() => {
     if (!cycledate || !khoi) return
-    setDaXuLy(null)
     layGtDaXuLy(cycledate, khoi)
       .then(setDaXuLy)
       .catch((e) => console.error(e))
   }, [cycledate, khoi, nonce, gtVer])
-  // Bấm số ở "Giải trình so với kỳ trước": sang tab Chi tiết giải trình, lọc trạng thái + BU / nhóm SP
+  // Bấm số ở "Giải trình so với kỳ trước": lọc trạng thái + BU / nhóm SP rồi cuộn tới danh sách bên dưới
   const [moTrangThai, setMoTrangThai] = useState(null)
   const xemBienDong = useCallback((k, b, n) => {
     if (b) setLocBu(b)
     if (b) setLocNhom(n ? [`${b}|${n}`] : [])
     setMoTrangThai({ value: k, lan: Date.now() })
-    setTab('chi_tiet_gt')
-    nho('inv.tab', 'chi_tiet_gt')
+    // Chừa chiều cao header dính trên cùng
+    requestAnimationFrame(() => {
+      const el = document.getElementById('ds-giai-trinh')
+      const cao = document.querySelector('header')?.offsetHeight || 0
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - cao - 12, behavior: 'smooth' })
+    })
   }, [])
   const tenGt = useMemo(() => {
     if (!modelDu) return null
@@ -366,7 +374,7 @@ function Dashboard({ user, onDangXuat }) {
           ? [`Snapshot ${fmtNgay(cycledate)} chưa có warnington — luân chuyển tính toàn bộ là "dưới 6T", CLC = 0.`]
           : []),
         // Kỳ ước tính từ snapshot không cảnh báo; chỉ báo kỳ chưa có số liệu
-        ...data.periods.filter((p) => p.nguon === 'Chưa có số liệu' && !p.boQua).map((p) => `Kỳ ${fmtNgay(p.ky)}: ${p.nguon.toLowerCase()}.`),
+        ...data.periods.filter((p) => p.nguon === 'Chưa có số liệu' && !p.boQua).map((p) => `Kỳ ${fmtThang(p.ky)}: ${p.nguon.toLowerCase()}.`),
       ]
     : []
 
@@ -555,27 +563,29 @@ function Dashboard({ user, onDangXuat }) {
               />
             ) : tab === 'bao_cao_gt' || tab === 'chi_tiet_gt' ? (
               // Cùng vị trí, cùng loại component nên 2 tab dùng chung state (bộ lọc, dữ liệu đã tải)
-              <BaoCaoGiaiTrinh
-                phan={tab === 'chi_tiet_gt' ? 'chi_tiet' : 'bao_cao'}
-                cycledate={cycledate}
-                khoi={khoi}
-                model={view.model}
-                bu={locBu}
-                nhom={nhomSet}
-                tenLoc={view.tenLoc}
-                onChuyenBu={chuyenBu}
-                xuatRef={xuatGt}
-                phienBan={gtVer + nonce}
-                onDrill={onDrill}
-                heSo={heSoLoc}
-                onHeSo={moHeSo}
-                moTrangThai={moTrangThai}
-              />
-            ) : tab === 'excel' ? (
               <div className="space-y-4">
-                {tenGt && (
+                {tab === 'chi_tiet_gt' && tenGt && (
                   <BienDongGiaiTrinh rows={gtRows} daXuLy={daXuLy} ten={tenGt} bu={locBu} nhom={nhomSet} onXem={xemBienDong} />
                 )}
+                <BaoCaoGiaiTrinh
+                  phan={tab === 'chi_tiet_gt' ? 'chi_tiet' : 'bao_cao'}
+                  cycledate={cycledate}
+                  khoi={khoi}
+                  model={view.model}
+                  bu={locBu}
+                  nhom={nhomSet}
+                  tenLoc={view.tenLoc}
+                  onChuyenBu={chuyenBu}
+                  xuatRef={xuatGt}
+                  phienBan={gtVer + nonce}
+                  onDrill={onDrill}
+                  heSo={heSoLoc}
+                  onHeSo={moHeSo}
+                  moTrangThai={moTrangThai}
+                />
+              </div>
+            ) : tab === 'excel' ? (
+              <div className="space-y-4">
                 {view.model.bus.map((g) => (
                   <Panel
                     key={g.bu}

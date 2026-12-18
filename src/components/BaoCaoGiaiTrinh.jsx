@@ -406,7 +406,7 @@ const boDau = (s) =>
 /** Bảng mọi mã × kho (× lô) trong phạm vi đang lọc, lọc theo trạng thái giải trình (mặc định chưa giải trình) và tìm theo mã / mã NCC / tên / số lô. */
 function BangChuaGt({ list: tatCa, ten, thangNay, onDrill, moTrangThai }) {
   const [trangThai, setTrangThai] = useState(moTrangThai?.value || 'chua')
-  // Mở từ bảng "Giải trình so với kỳ trước" ở Tổng quan
+  // Mở từ bảng "Giải trình so với kỳ trước" ở đầu tab
   useEffect(() => {
     if (moTrangThai?.value) setTrangThai(moTrangThai.value)
   }, [moTrangThai])
@@ -1013,7 +1013,12 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
         </Panel>
       ))}
 
-      {chiTiet && <BangChuaGt list={loc} ten={ten} thangNay={thangNay} onDrill={drill} moTrangThai={moTrangThai} />}
+      {chiTiet && (
+        // id: đích cuộn khi bấm số ở bảng "Giải trình so với kỳ trước"
+        <div id="ds-giai-trinh">
+          <BangChuaGt list={loc} ten={ten} thangNay={thangNay} onDrill={drill} moTrangThai={moTrangThai} />
+        </div>
+      )}
     </div>
   )
 }
