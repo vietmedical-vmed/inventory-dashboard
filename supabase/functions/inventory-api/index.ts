@@ -38,7 +38,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 const RPC_DOC = new Set([
   "ds_snapshot", "ds_khoi", "ds_thang", "ds_ten_hien_thi", "ds_ton_kho_ky",
   "bao_cao", "thong_tin_snapshot", "chi_tiet", "kiem_tra", "ds_giai_trinh", "tong_hop_giai_trinh",
-  "he_so_tieu_chuan", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp",
+  "he_so_tieu_chuan", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp", "gt_da_xu_ly",
 ]);
 // RPC ghi: server tự điền người cập nhật (p_nguoi) từ token, không lấy từ client.
 const RPC_GHI = new Set(["luu_giai_trinh", "luu_giai_trinh_nhieu_loai", "luu_giai_trinh_lo", "nap_excel", "luu_he_so_tieu_chuan", "luu_giai_trinh_he_so", "luu_giai_trinh_he_so_sp"]);
@@ -50,7 +50,7 @@ const RPC_ROLE: Record<string, string[]> = { kiem_tra: ["admin"], nap_excel: ["a
 // Role chỉ xem BU mình phụ trách.
 const ROLE_THEO_BU = new Set(["product_manager", "area_manager"]);
 // RPC trả dòng có cột bu: lọc theo BU được xem.
-const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp"]);
+const RPC_LOC_BU = new Set(["bao_cao", "chi_tiet", "ds_ton_kho_ky", "tong_hop_giai_trinh", "gt_da_xu_ly", "ds_giai_trinh_he_so", "he_so_san_pham", "ds_giai_trinh_he_so_sp"]);
 const TOKEN_TTL_SEC = 2 * 60 * 60;
 
 const ALLOWED_ORIGINS = ["https://vietmedical-vmed.github.io"];

@@ -70,6 +70,19 @@ Dùng chung tài khoản và token với portal và các app khác (`shared.user
   Tab **Chi tiết giải trình** không có header và thẻ chọn loại: luôn xem mọi loại. Bảng mã × kho (× lô)
   ở đó có số lô ở cột riêng, lọc **Trạng thái** (Chưa giải trình — mặc định, Đã giải trình, Quá tháng dự kiến, Tất cả)
   và ô tìm theo mã hàng, mã NCC, tên mặt hàng, số lô.
+- **Giải trình sang kỳ mới** (migration `20261030000032_giai_trinh_ke_thua.sql`): giải trình vẫn lưu theo tháng, nhưng
+  mã × kho (× lô) chưa có giải trình ở tháng đang xem dùng giải trình gần nhất của các tháng trước (cùng loại, không có
+  thì cùng họ: cận date 6-12T / dưới 6T, chậm luân chuyển trên 24T / trên 12T; hết date riêng), qua `_gt_hieu_luc`.
+  Tháng dự kiến từ tháng đang xem trở đi: **giữ nguyên**, tính là đã giải trình. Đã qua tháng dự kiến (quá hạn tính từ tháng sau)
+  hoặc trống mà hàng còn: **quá hạn, cần cập nhật**, không tính là đã giải trình (nội dung cũ ở `noi_dung_cu`).
+  Giải trình kỳ trước mà kỳ này hàng hết: **đã thực hiện** (RPC `gt_da_xu_ly`, kỳ trước = snapshot mới nhất tháng trước).
+  Mã × kho (× lô) kỳ trước chưa phải giải trình ở họ loại đó: `moi_phat_sinh`, tô vàng + nhãn "Mới" ở tab Chi tiết giải trình.
+  `tong_hop_giai_trinh` trả thêm `trang_thai_gt` (`chua` / `moi` / `cap_nhat` / `giu` / `qua_han`), `thang_gt`,
+  `noi_dung_cu`, `thang_du_kien_cu`, `thang_gt_cu`, `moi_phat_sinh`. Xoá giải trình khi còn giải trình kế thừa thì ghi
+  dòng chặn (`noi_dung = ''`). Mọi lần ghi / sửa / xoá lưu ở `app_inventory.giai_trinh_log` (trigger, kèm nội dung cũ
+  và cờ quá hạn). Tab Tổng quan có bảng **Giải trình so với kỳ trước** (theo BU, chọn BU thì theo nhóm SP): mới phát
+  sinh, quá hạn, chưa GT từ kỳ trước, đã cập nhật, giải trình mới, đã thực hiện, giữ nguyên; bấm số mở tab Chi tiết
+  giải trình đã lọc trạng thái đó.
 - **Hệ số tồn kho tiêu chuẩn / giải trình hệ số tồn kho** (migration `20261030000023_so_thang_dat.sql`,
   `20261030000024_giai_trinh_he_so_thang_du_kien.sql`, `20261030000025_he_so_tieu_chuan.sql`): hệ số tiêu chuẩn
   = số tháng đặt + safety stock (số tháng), cùng công thức với app Đặt hàng. Cả hai lấy từ `app_order.app_config`

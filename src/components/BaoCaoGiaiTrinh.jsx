@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { LOAI_GOP, NHOM_GIAI_TRINH, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
+import { LOAI_GOP, NHOM_GIAI_TRINH, bienDongCua, fmtThang, layTongHopGiaiTrinh } from '../lib/report'
 import { fmtPct, fmtSo, fmtTr } from '../lib/format'
 import { xuatBaoCaoGiaiTrinh } from '../lib/exportExcel'
 import StackedBars from './StackedBars'
@@ -380,8 +380,21 @@ const TRANG_THAI = [
   { value: 'chua', label: 'Chưa giải trình' },
   { value: 'da', label: 'Đã giải trình' },
   { value: 'qua', label: 'Quá tháng dự kiến' },
+  // so với kỳ trước (migration 0032)
+  { value: 'thay_doi', label: 'Có thay đổi so với kỳ trước' },
+  { value: 'moi_ps', label: 'Mới phát sinh, chưa GT' },
+  { value: 'qua_han', label: 'Quá hạn, cần cập nhật' },
+  { value: 'chua_cu', label: 'Chưa GT từ kỳ trước' },
+  { value: 'cap_nhat', label: 'Đã cập nhật kỳ này' },
+  { value: 'moi', label: 'Giải trình mới kỳ này' },
+  { value: 'giu', label: 'Giữ nguyên từ kỳ trước' },
   { value: 'all', label: 'Tất cả' },
 ]
+const NHOM_BIEN_DONG = new Set(['moi_ps', 'qua_han', 'chua_cu', 'cap_nhat', 'moi', 'giu'])
+
+/** Quá tháng dự kiến: giải trình kỳ này có tháng dự kiến đã qua, hoặc giải trình kỳ cũ đã tới hạn mà hàng còn. */
+const laQuaHan = (r, thangNay) =>
+  r.trang_thai_gt === 'qua_han' || !!(r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)
 const boDau = (s) =>
   String(s || '')
     .normalize('NFD')
@@ -391,8 +404,12 @@ const boDau = (s) =>
     .toLowerCase()
 
 /** Bảng mọi mã × kho (× lô) trong phạm vi đang lọc, lọc theo trạng thái giải trình (mặc định chưa giải trình) và tìm theo mã / mã NCC / tên / số lô. */
-function BangChuaGt({ list: tatCa, ten, thangNay, onDrill }) {
-  const [trangThai, setTrangThai] = useState('chua')
+function BangChuaGt({ list: tatCa, ten, thangNay, onDrill, moTrangThai }) {
+  const [trangThai, setTrangThai] = useState(moTrangThai?.value || 'chua')
+  // Mở từ bảng "Giải trình so với kỳ trước" ở Tổng quan
+  useEffect(() => {
+    if (moTrangThai?.value) setTrangThai(moTrangThai.value)
+  }, [moTrangThai])
   const [tim, setTim] = useState('')
   const list = useMemo(() => {
     const q = boDau(tim.trim())
@@ -400,12 +417,14 @@ function BangChuaGt({ list: tatCa, ten, thangNay, onDrill }) {
       .filter((r) => {
         if (trangThai === 'chua' && r.noi_dung) return false
         if (trangThai === 'da' && !r.noi_dung) return false
-        if (trangThai === 'qua' && !(r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)) return false
+        if (trangThai === 'qua' && !laQuaHan(r, thangNay)) return false
+        if (NHOM_BIEN_DONG.has(trangThai) && bienDongCua(r) !== trangThai) return false
+        if (trangThai === 'thay_doi' && bienDongCua(r) === 'giu') return false
         return !q || boDau(`${r.ma_bravo} ${r.ma_ncc} ${r.ten_mat_hang} ${r.lo && r.lo !== '#' ? r.lo : ''}`).includes(q)
       })
       .sort((a, b) => b.gia_tri - a.gia_tri)
   }, [tatCa, trangThai, tim, thangNay])
-  const coGt = trangThai !== 'chua'
+  const coGt = trangThai !== 'chua' || list.some((r) => r.noi_dung_cu)
   const tongGt = list.reduce((s, r) => s + r.gia_tri, 0)
   const tenTt = TRANG_THAI.find((x) => x.value === trangThai)?.label
   return (
@@ -457,18 +476,21 @@ function BangChuaGt({ list: tatCa, ten, thangNay, onDrill }) {
               {list.map((r, i) => {
                 const l = LOAI.get(r.loai)
                 const t = thangCua(r.thang_du_kien)
-                const qua = r.noi_dung && t && t < thangNay
+                const qua = laQuaHan(r, thangNay)
                 return (
                   <tr
                     key={`${r.loai}|${r.bu}|${r.nhom_sp}|${r.ma_bravo}|${r.kho}|${r.lo}`}
                     onClick={() => onDrill(r)}
-                    title="Bấm để xem lô và giải trình"
-                    className={`cursor-pointer border-t border-slate-100 align-top hover:bg-blue-50 ${r.canh_bao ? 'text-orange-700' : ''}`}
+                    title={r.moi_phat_sinh ? 'Mới phát sinh: kỳ trước chưa phải giải trình · bấm để xem lô và giải trình' : 'Bấm để xem lô và giải trình'}
+                    className={`cursor-pointer border-t border-slate-100 align-top hover:bg-blue-50 ${r.moi_phat_sinh ? 'bg-amber-50' : ''} ${r.canh_bao ? 'text-orange-700' : ''}`}
                   >
                     <td className="num px-3 py-1.5 text-right text-slate-400">{i + 1}</td>
                     <td className="whitespace-nowrap px-3 py-1.5 font-mono">
                       {r.canh_bao && <AlertTriangle size={11} className="mr-1 inline -translate-y-px text-orange-500" />}
                       {r.ma_bravo}
+                      {r.moi_phat_sinh && (
+                        <span className="ml-1 rounded bg-amber-200 px-1 py-px font-sans text-[10px] font-semibold text-amber-900">Mới</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-1.5 font-mono text-slate-500">{r.ma_ncc}</td>
                     <td className="min-w-[200px] px-3 py-1.5">{r.ten_mat_hang}</td>
@@ -491,7 +513,21 @@ function BangChuaGt({ list: tatCa, ten, thangNay, onDrill }) {
                         {r.noi_dung ? (
                           <>
                             <div className="whitespace-pre-wrap">{r.noi_dung}</div>
-                            {r.nguoi_cap_nhat && <div className="text-[10px] text-slate-400">{r.nguoi_cap_nhat}</div>}
+                            <div className="text-[10px] text-slate-400">
+                              {r.nguoi_cap_nhat}
+                              {r.trang_thai_gt === 'giu' && r.thang_gt && thangCua(r.thang_gt) < thangNay && ` · giữ từ kỳ ${fmtThang(r.thang_gt)}`}
+                              {r.trang_thai_gt === 'cap_nhat' && ' · đã cập nhật kỳ này'}
+                            </div>
+                            {r.trang_thai_gt === 'cap_nhat' && r.noi_dung_cu && (
+                              <div className="mt-0.5 whitespace-pre-wrap text-[11px] text-slate-400 line-through">{r.noi_dung_cu}</div>
+                            )}
+                          </>
+                        ) : r.trang_thai_gt === 'qua_han' ? (
+                          <>
+                            <span className="font-semibold text-amber-700">Quá hạn, cần cập nhật</span>
+                            <div className="whitespace-pre-wrap text-[11px] text-slate-500">
+                              Kỳ {fmtThang(r.thang_gt_cu)}: {r.noi_dung_cu}
+                            </div>
                           </>
                         ) : (
                           <span className="italic text-red-600">Chưa giải trình</span>
@@ -500,7 +536,7 @@ function BangChuaGt({ list: tatCa, ten, thangNay, onDrill }) {
                     )}
                     {coGt && (
                       <td className={`whitespace-nowrap px-3 py-1.5 ${qua ? 'font-semibold text-red-600' : 'text-blue-700'}`}>
-                        {fmtThang(r.thang_du_kien)}
+                        {fmtThang(r.thang_du_kien || r.thang_du_kien_cu)}
                         {qua && <div className="text-[10px] font-normal">quá hạn</div>}
                       </td>
                     )}
@@ -568,7 +604,7 @@ const CACH_XEM = [
  * 'chi_tiet' (tab Chi tiết giải trình: cần chú ý, mã warning). Hai tab dùng chung một instance nên giữ
  * chung dữ liệu đã tải; tab Chi tiết luôn xem mọi loại.
  */
-export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill, heSo, onHeSo }) {
+export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, model, bu, nhom, tenLoc, onChuyenBu, xuatRef, phienBan, onDrill, heSo, onHeSo, moTrangThai }) {
   const chiTiet = phan === 'chi_tiet'
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState(null)
@@ -658,7 +694,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
   const chuY = useMemo(
     () => ({
       qua: loc
-        .filter((r) => r.noi_dung && thangCua(r.thang_du_kien) && thangCua(r.thang_du_kien) < thangNay)
+        .filter((r) => laQuaHan(r, thangNay))
         .sort((a, b) => b.gia_tri - a.gia_tri)
         .slice(0, 10),
     }),
@@ -883,7 +919,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
                     </span>
                     <span className="num shrink-0 font-semibold">
                       {tr(r.gia_tri)}
-                      {x.k === 'qua' && <span className="ml-1 font-normal text-red-600">{fmtThang(r.thang_du_kien)}</span>}
+                      {x.k === 'qua' && <span className="ml-1 font-normal text-red-600">{fmtThang(r.thang_du_kien || r.thang_du_kien_cu)}</span>}
                     </span>
                   </div>
                 ))}
@@ -974,7 +1010,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
         </Panel>
       ))}
 
-      {chiTiet && <BangChuaGt list={loc} ten={ten} thangNay={thangNay} onDrill={drill} />}
+      {chiTiet && <BangChuaGt list={loc} ten={ten} thangNay={thangNay} onDrill={drill} moTrangThai={moTrangThai} />}
     </div>
   )
 }

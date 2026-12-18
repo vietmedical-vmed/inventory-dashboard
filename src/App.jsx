@@ -4,6 +4,7 @@ import CompactTable, { NGUONG } from './components/CompactTable'
 import DetailDrawer from './components/DetailDrawer'
 import DataCheck from './components/DataCheck'
 import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
+import BienDongGiaiTrinh from './components/BienDongGiaiTrinh'
 import { GiaiTrinhHeSoDrawer, dongHeSo, tienDoLo } from './components/HeSoTieuChuan'
 import Login from './components/Login'
 import { CanhBaoTonDong, HeSoTonKho, XuHuongBu, nhanCacKy } from './components/TrendSections'
@@ -16,6 +17,7 @@ import {
   layDanhSachThang,
   layGiaiTrinhHeSo,
   layGiaiTrinhHeSoSp,
+  layGtDaXuLy,
   layHeSoTc,
   layTongHopGiaiTrinh,
   taiBaoCao,
@@ -271,12 +273,47 @@ function Dashboard({ user, onDangXuat }) {
   // Tiến độ giải trình lô theo BU × nhóm SP: nhóm giải trình hết lô thì hệ số tính là đã giải trình.
   // Tải lại sau khi đóng drawer chi tiết lô (gtVer) vì có thể vừa ghi giải trình.
   const [loGt, setLoGt] = useState(() => new Map())
+  // Dòng tổng hợp giải trình (dùng cả cho bảng "Giải trình so với kỳ trước" ở Tổng quan)
+  const [gtRows, setGtRows] = useState(null)
   useEffect(() => {
     if (!cycledate || !khoi) return
+    setGtRows(null)
     layTongHopGiaiTrinh(cycledate, khoi)
-      .then((r) => setLoGt(tienDoLo(r)))
+      .then((r) => {
+        setLoGt(tienDoLo(r))
+        setGtRows(r)
+      })
       .catch((e) => console.error(e))
   }, [cycledate, khoi, nonce, gtVer])
+  // Giải trình kỳ trước đã thực hiện (kỳ này hết hàng)
+  const [daXuLy, setDaXuLy] = useState(null)
+  useEffect(() => {
+    if (!cycledate || !khoi) return
+    setDaXuLy(null)
+    layGtDaXuLy(cycledate, khoi)
+      .then(setDaXuLy)
+      .catch((e) => console.error(e))
+  }, [cycledate, khoi, nonce, gtVer])
+  // Bấm số ở "Giải trình so với kỳ trước": sang tab Chi tiết giải trình, lọc trạng thái + BU / nhóm SP
+  const [moTrangThai, setMoTrangThai] = useState(null)
+  const xemBienDong = useCallback((k, b, n) => {
+    if (b) setLocBu(b)
+    if (b) setLocNhom(n || 'all')
+    setMoTrangThai({ value: k, lan: Date.now() })
+    setTab('chi_tiet_gt')
+    nho('inv.tab', 'chi_tiet_gt')
+  }, [])
+  const tenGt = useMemo(() => {
+    if (!modelDu) return null
+    const b = new Map(modelDu.bus.map((g, i) => [g.bu, { ten: g.ten, i }]))
+    const n = new Map(modelDu.bus.flatMap((g) => g.nhom.map((r, j) => [`${g.bu}|${r.nhom_sp}`, { ten: r.ten, j }])))
+    return {
+      bu: (x) => b.get(x)?.ten || x,
+      nhom: (x, y) => n.get(`${x}|${y}`)?.ten || y,
+      thuTu: (x) => b.get(x)?.i ?? 999,
+      thuTuNhom: (x, y) => (b.get(x)?.i ?? 999) * 1000 + (n.get(`${x}|${y}`)?.j ?? 999),
+    }
+  }, [modelDu])
   const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths, gtsp, loGt), [modelDu, std, gths, gtsp, loGt])
   const heSoTheo = useMemo(() => new Map(heSoDu.map((d) => [`${d.bu}|${d.nhom_sp}`, d])), [heSoDu])
   const heSoLoc = useMemo(
@@ -513,9 +550,13 @@ function Dashboard({ user, onDangXuat }) {
                 onDrill={onDrill}
                 heSo={heSoLoc}
                 onHeSo={moHeSo}
+                moTrangThai={moTrangThai}
               />
             ) : tab === 'excel' ? (
               <div className="space-y-4">
+                {tenGt && (
+                  <BienDongGiaiTrinh rows={gtRows} daXuLy={daXuLy} ten={tenGt} bu={locBu} nhom={locNhom} onXem={xemBienDong} />
+                )}
                 {view.model.bus.map((g) => (
                   <Panel
                     key={g.bu}

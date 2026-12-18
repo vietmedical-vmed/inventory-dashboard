@@ -194,6 +194,44 @@ export const layTongHopGiaiTrinh = async (cycledate, khoi) =>
   }))
 
 /**
+ * Giải trình kỳ trước mà kỳ này hàng không còn trong loại đó (migration 0032).
+ * ket_qua: 'da_xu_ly' (không còn ở loại nào phải giải trình) / 'chuyen_loai' (sang họ loại khác).
+ * gia_tri: giá trị ở kỳ trước; ky_truoc: snapshot kỳ trước.
+ */
+export const layGtDaXuLy = async (cycledate, khoi) =>
+  (await rpc('gt_da_xu_ly', { p_cycledate: cycledate, p_khoi: khoi })).map((r) => ({ ...r, gia_tri: Number(r.gia_tri) || 0 }))
+
+/**
+ * Trạng thái giải trình so với kỳ trước, theo dòng của tong_hop_giai_trinh (trang_thai_gt, moi_phat_sinh)
+ * và dòng của gt_da_xu_ly. Thứ tự = thứ tự cần xem khi họp; giu là phần không cần xem lại.
+ */
+export const BIEN_DONG_GT = [
+  { key: 'moi_ps', label: 'Mới phát sinh, chưa GT', mau: 'var(--st-critical)', sub: 'Kỳ trước chưa phải giải trình' },
+  { key: 'qua_han', label: 'Quá hạn, cần cập nhật', mau: 'var(--st-warning)', sub: 'Đã qua tháng dự kiến mà hàng vẫn còn' },
+  { key: 'chua_cu', label: 'Chưa GT từ kỳ trước', mau: 'var(--st-serious)', sub: 'Kỳ trước đã phải giải trình' },
+  { key: 'cap_nhat', label: 'Đã cập nhật kỳ này', mau: 'var(--s1)', sub: 'Sửa giải trình cũ' },
+  { key: 'moi', label: 'Giải trình mới kỳ này', mau: 'var(--s3)', sub: 'Lần đầu có giải trình' },
+  { key: 'da_xu_ly', label: 'Đã thực hiện', mau: 'var(--good)', sub: 'Có GT kỳ trước, kỳ này hết hàng' },
+  { key: 'giu', label: 'Giữ nguyên', mau: 'var(--axis)', sub: 'Chưa tới tháng dự kiến, không cần xem lại' },
+]
+
+/** Nhóm biến động của 1 dòng tong_hop_giai_trinh. */
+export function bienDongCua(r) {
+  switch (r.trang_thai_gt) {
+    case 'qua_han':
+      return 'qua_han'
+    case 'cap_nhat':
+      return 'cap_nhat'
+    case 'moi':
+      return 'moi'
+    case 'giu':
+      return 'giu'
+    default:
+      return r.moi_phat_sinh ? 'moi_ps' : 'chua_cu'
+  }
+}
+
+/**
  * Ghi cùng nội dung + tháng dự kiến ('YYYY-MM' hoặc rỗng) + cờ warning cho nhiều cặp mã × kho (mảng khoaGt);
  * nội dung rỗng = xoá.
  */

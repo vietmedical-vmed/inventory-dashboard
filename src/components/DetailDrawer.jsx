@@ -163,6 +163,9 @@ function GtMot({ g }) {
       <div className="text-[10px] text-slate-400">
         {g.nguoi_cap_nhat} · {fmtLuc(g.cap_nhat_luc)}
         {g.keThua && <span title="Lô chưa có giải trình riêng, đang dùng giải trình chung của mã × kho"> · chung mã × kho</span>}
+        {g.ke_thua && g.thang_gt && (
+          <span title="Giải trình kỳ trước, chưa tới tháng dự kiến nên giữ nguyên"> · giữ từ kỳ {fmtThang(g.thang_gt)}</span>
+        )}
       </div>
     </>
   )
