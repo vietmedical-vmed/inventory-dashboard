@@ -139,7 +139,7 @@ export function HeSoTonKho({ khoiTen, model, periods, nhanKy, heSoTc, onDrill })
       }
     >
       <div className="scroll-shadow overflow-x-auto">
-        <table className="w-full border-collapse text-[13px]">
+        <table className="bang-ke w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-slate-50">
               <th className={`${TH} text-left`}>Nhóm SP</th>

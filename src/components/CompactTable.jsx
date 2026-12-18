@@ -249,7 +249,7 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
 
   return (
     <div className="scroll-shadow overflow-x-auto">
-      <table className="min-w-full text-[13px]">
+      <table className="bang-ke min-w-full text-[13px]">
         <thead className="sticky top-0 z-10">
           <tr className="bg-slate-50 text-left">
             <th className={`${TH} sticky left-0 z-20 min-w-[260px] bg-slate-50 normal-case tracking-normal`}>

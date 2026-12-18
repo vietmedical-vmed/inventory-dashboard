@@ -84,3 +84,15 @@ textarea {
 .nhom-sp:hover > tr.dong-lo:hover {
   background-color: #cfdff6;
 }
+
+/* Bảng số liệu: kẻ ngang từng dòng, trỏ vào dòng nào thì tô cả dòng đó (kể cả cột cố định).
+   Kẻ bằng box-shadow vì border của ô sticky bị mất khi cuộn ngang (border-collapse). */
+.bang-ke > tbody > tr > td {
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.bang-ke > tbody > tr:hover > td {
+  background-color: #d6e5fb !important;
+}
+.bang-ke > tbody > tr:hover > td:first-child {
+  box-shadow: inset 0 -1px 0 var(--line), inset 3px 0 0 var(--s1);
+}

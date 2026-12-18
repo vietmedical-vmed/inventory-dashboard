@@ -119,7 +119,7 @@ export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }
 
         {dong.length > 0 && (
           <div className="scroll-shadow overflow-auto">
-            <table className="min-w-full text-[12px]">
+            <table className="bang-ke min-w-full text-[12px]">
               <thead className="bg-slate-50">
                 <tr>
                   <th className={`${TH} text-left normal-case tracking-normal`}>
@@ -224,7 +224,7 @@ function BangDaXuLy({ list, ten }) {
         )}
       </div>
       <div className="max-h-[50vh] overflow-auto">
-        <table className="min-w-full text-[12px]">
+        <table className="bang-ke min-w-full text-[12px]">
           <thead className="sticky top-0 bg-slate-50">
             <tr>
               <th className={`${TH} text-left`}>Mã hàng</th>

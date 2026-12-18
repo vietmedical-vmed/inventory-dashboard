@@ -84,7 +84,7 @@ export default function ReportTable({ g, onDrill, heSo, onHeSo }) {
   const t = g.tong
   return (
     <div className="scroll-shadow overflow-x-auto">
-      <table className="min-w-full border-collapse text-[12px]">
+      <table className="bang-ke min-w-full border-collapse text-[12px]">
         <thead>
           <tr className="bg-head">
             <th rowSpan={2} className={`${th} sticky left-0 min-w-[200px] bg-head text-left`}>Nhóm SP</th>
