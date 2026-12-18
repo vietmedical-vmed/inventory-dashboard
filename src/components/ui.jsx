@@ -146,6 +146,89 @@ export function FilterSelect({ label, options, value, onChange }) {
   )
 }
 
+/**
+ * Bộ lọc chọn nhiều: "Nhãn: Tất cả / tên / N mục ▾", danh sách có ô tick, không đóng khi tick.
+ * options: [{ value, label, group? }]; có group thì gom theo nhóm, tick tên nhóm = chọn / bỏ cả nhóm.
+ * values: mảng value đang chọn (rỗng = tất cả). donVi: chữ sau số mục (vd "nhóm").
+ */
+export function FilterMulti({ label, options, values, onChange, donVi = 'mục' }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    const onDoc = (e) => box.current && !box.current.contains(e.target) && setOpen(false)
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [])
+  const chon = new Set(values)
+  const hien = !values.length
+    ? 'Tất cả'
+    : values.length === 1
+      ? options.find((o) => o.value === values[0])?.label ?? '—'
+      : `${values.length} ${donVi}`
+  const doi = (vs, bat) => {
+    const n = new Set(chon)
+    for (const v of vs) bat ? n.add(v) : n.delete(v)
+    onChange(options.map((o) => o.value).filter((v) => n.has(v)))
+  }
+  const nhom = []
+  for (const o of options) {
+    const g = o.group ?? ''
+    let x = nhom.find((y) => y.g === g)
+    if (!x) nhom.push((x = { g, ds: [] }))
+    x.ds.push(o)
+  }
+  const dong = 'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] hover:bg-slate-50'
+  const tick = 'h-3.5 w-3.5 accent-blue-600'
+  return (
+    <div ref={box} className="relative inline-block">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex max-w-[260px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      >
+        <span className="shrink-0 text-slate-400">{label}:</span>
+        <span className="truncate font-medium text-blue-700">{hien}</span>
+        <ChevronDown size={13} className="shrink-0 text-slate-400" />
+      </button>
+      {open && (
+        <div className="scroll-shadow absolute left-0 top-full z-50 mt-1 max-h-[360px] min-w-[240px] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+          <label className={`${dong} border-b border-slate-100 ${!values.length ? 'font-medium text-blue-700' : 'text-slate-700'}`}>
+            <input type="checkbox" className={tick} checked={!values.length} onChange={() => onChange([])} />
+            Tất cả
+          </label>
+          {nhom.map((x) => {
+            const vs = x.ds.map((o) => o.value)
+            const du = vs.every((v) => chon.has(v))
+            return (
+              <div key={x.g}>
+                {x.g && (
+                  <label className={`${dong} bg-slate-50 text-[12px] font-semibold text-slate-500`}>
+                    <input
+                      type="checkbox"
+                      className={tick}
+                      checked={du}
+                      ref={(el) => el && (el.indeterminate = !du && vs.some((v) => chon.has(v)))}
+                      onChange={() => doi(vs, !du)}
+                    />
+                    {x.g}
+                  </label>
+                )}
+                {x.ds.map((o) => (
+                  <label key={o.value} className={`${dong} ${x.g ? 'pl-7' : ''} ${chon.has(o.value) ? 'font-medium text-blue-700' : 'text-slate-700'}`}>
+                    <input type="checkbox" className={tick} checked={chon.has(o.value)} onChange={() => doi([o.value], !chon.has(o.value))} />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Tab gạch chân trong header. */
 export function Tabs({ tabs, value, onChange }) {
   return (

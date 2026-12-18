@@ -11,7 +11,13 @@ Web app hiển thị báo cáo tồn kho theo khối / BU / nhóm SP, cùng form
 - Tab Xu hướng tồn kho: bảng tổng tồn qua các kỳ theo BU → nhóm SP → loại hàng (Cận date; Hết date, chờ hủy, lỗi / KT;
   Chậm luân chuyển) → chi tiết (HSD 6-12T / dưới 6T, hết date / chờ hủy / lỗi KT, tồn trên 24T / 12T / 06T). Số chi tiết
   của các kỳ trước lấy từ snapshot gần nhất của kỳ (`ton_kho_ky` không lưu), kỳ không có snapshot thì để trống.
-  Cận date và chậm luân chuyển có thể trùng lô. Kèm cảnh báo tồn đọng (xu hướng 4 kỳ) và hệ số tồn kho.
+  Cận date và chậm luân chuyển có thể trùng lô. Tối đa 6 kỳ liên tiếp (5 kỳ trước + kỳ này, `SO_KY_XU_HUONG`; bỏ các
+  kỳ đầu chưa có số liệu). Cột "% trong tổng tồn" = giá trị kỳ này / tổng tồn các nhóm đang lọc; cột "vs kỳ trước"
+  hiện chênh lệch và % (vd ▲ 21 (21,3%)). Bên dưới là bảng nhiệt **Hệ số tồn kho TB theo nhóm SP**: nhóm SP × kỳ, ô tô
+  màu theo hệ số / hệ số tiêu chuẩn của nhóm (≤ 80% xanh, 80–100% vàng, vượt ≤ 1,5 lần đỏ nhạt, vượt hơn đỏ đậm; chưa có
+  tiêu chuẩn thì so ngưỡng chung 6); nhóm xếp theo hệ số kỳ này giảm dần trong BU. Tổng quan, bảng so sánh và file Excel vẫn dùng 3 kỳ trước.
+- Bộ lọc **Nhóm SP** chọn được nhiều nhóm cùng lúc, cả nhóm của nhiều BU (tick tên BU = chọn cả BU). Chi tiết lô chỉ
+  lọc theo nhóm khi đang chọn đúng 1 nhóm.
 - Xuất Excel theo bố cục báo cáo gốc (nút "Xuất Excel" nằm ở hàng bộ lọc). Header có logo công ty và tên tài khoản.
 - Toàn báo cáo (cả file Excel) hiện ngày dạng `yyyy-mm-dd`, tháng dạng `yyyy-mm`.
 

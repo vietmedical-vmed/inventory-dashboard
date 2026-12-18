@@ -96,7 +96,7 @@ App có 5 tab: Tổng quan, Xu hướng tồn kho, Báo cáo giải trình, Chi 
 
 ### Xu hướng tồn kho
 
-- FR-23. Tổng tồn hàng đang kinh doanh qua các kỳ theo BU → nhóm SP → loại hàng (cận date, hết date / chờ hủy / lỗi KT, chậm luân chuyển) → chi tiết; cảnh báo tồn đọng (xu hướng 4 kỳ) và hệ số tồn kho, kèm biểu đồ.
+- FR-23. Tổng tồn hàng đang kinh doanh qua các kỳ theo BU → nhóm SP → loại hàng (cận date, hết date / chờ hủy / lỗi KT, chậm luân chuyển) → chi tiết; tối đa 6 kỳ liên tiếp, cột vs kỳ trước (chênh lệch và %), và bảng hệ số tồn kho TB theo nhóm SP so với hệ số tiêu chuẩn.
 
 ### Kiểm tra dữ liệu (admin)
 

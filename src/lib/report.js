@@ -40,6 +40,9 @@ export const fmtNgay = (s) => {
   return s ? String(s).slice(0, 10) : ''
 }
 
+/** Số kỳ tối đa ở tab Xu hướng tồn kho, tính cả kỳ đang xem */
+export const SO_KY_XU_HUONG = 6
+
 /** 3 ngày cuối tháng trước tháng của snapshot, cũ -> mới. vd 2026-10-01 -> 31/07, 31/08, 30/09 */
 export function kyTruoc(cycledate, n = 3) {
   const d = parseIso(cycledate)
@@ -382,11 +385,12 @@ export const fmtThang = (d) => (d ? String(d).slice(0, 7) : '')
 /**
  * Tải toàn bộ số liệu cho 1 báo cáo:
  *  - hiện tại: bao_cao(snapshot)
- *  - 3 kỳ trước: ton_kho_ky đã chốt; kỳ nào chưa chốt thì tính từ snapshot gần nhất
+ *  - 5 kỳ trước: ton_kho_ky đã chốt; kỳ nào chưa chốt thì tính từ snapshot gần nhất
  *    <= cuối tháng (trong 15 ngày), ghi rõ nguồn.
+ * periods: 3 kỳ trước (bảng Excel, so sánh, xuất Excel); periodsXh: 5 kỳ trước (tab Xu hướng, tối đa 6 kỳ cả kỳ này).
  */
 export async function taiBaoCao(cycledate, khoi, snapshots) {
-  const ky = kyTruoc(cycledate)
+  const ky = kyTruoc(cycledate, SO_KY_XU_HUONG - 1)
   const [rows, info, daChot, ten] = await Promise.all([
     rpc('bao_cao', { p_cycledate: cycledate, p_khoi: khoi }),
     rpc('thong_tin_snapshot', { p_cycledate: cycledate, p_khoi: khoi }),
@@ -416,7 +420,7 @@ export async function taiBaoCao(cycledate, khoi, snapshots) {
       }
     }),
   )
-  return { rows: num(rows), info: info?.[0] || null, periods, ten: tenHienThi(ten) }
+  return { rows: num(rows), info: info?.[0] || null, periods: periods.slice(-3), periodsXh: periods, ten: tenHienThi(ten) }
 }
 
 /** Tên BU / nhóm SP theo danh mục dùng chung; không có trong danh mục thì giữ tên Excel. */

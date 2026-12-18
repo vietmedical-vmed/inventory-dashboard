@@ -7,8 +7,8 @@ import BaoCaoGiaiTrinh from './components/BaoCaoGiaiTrinh'
 import BienDongGiaiTrinh from './components/BienDongGiaiTrinh'
 import { GiaiTrinhHeSoDrawer, dongHeSo, tienDoLo } from './components/HeSoTieuChuan'
 import Login from './components/Login'
-import { CanhBaoTonDong, HeSoTonKho, nhanCacKy } from './components/TrendSections'
-import { AlertTriangle, Download, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
+import { HeSoTonKho, nhanCacKy } from './components/TrendSections'
+import { AlertTriangle, Download, FilterMulti, FilterSelect, LoadingBlock, LogOut, Panel, RefreshCw, RefreshingBar, Tabs } from './components/ui'
 import {
   fmtNgay,
   kyMacDinh,
@@ -149,7 +149,16 @@ function Dashboard({ user, onDangXuat }) {
   const [nonce, setNonce] = useState(0)
   // Bộ lọc chung cho mọi tab: BU, nhóm SP (nhóm SP thuộc BU đang chọn)
   const [locBu, setLocBu] = useState('all')
-  const [locNhom, setLocNhom] = useState('all')
+  // Nhóm SP đang lọc: mảng khoá 'bu|nhom_sp' (rỗng = tất cả), chọn được nhiều nhóm, khác BU cũng được
+  const [locNhom, setLocNhom] = useState([])
+  const nhomSet = useMemo(() => new Set(locNhom), [locNhom])
+  const trongNhom = useCallback((bu, nhom) => !locNhom.length || nhomSet.has(`${bu}|${nhom}`), [locNhom, nhomSet])
+  // Đúng 1 nhóm SP đang lọc: { bu, nhom } (để drill chi tiết lô theo nhóm), không thì null
+  const motNhom = useMemo(() => {
+    if (locNhom.length !== 1) return null
+    const i = locNhom[0].indexOf('|')
+    return { bu: locNhom[0].slice(0, i), nhom: locNhom[0].slice(i + 1) }
+  }, [locNhom])
   const [tab, setTab] = useState(() => {
     const t = nho('inv.tab')
     return tabs.some((x) => x.key === t) ? t : tabs[0].key
@@ -200,23 +209,38 @@ function Dashboard({ user, onDangXuat }) {
     const g = dsBu.find((x) => x.bu === locBu)
     if (locBu !== 'all' && !g) {
       setLocBu('all')
-      setLocNhom('all')
-    } else if (locNhom !== 'all' && !g?.nhom.some((x) => x.nhom === locNhom)) setLocNhom('all')
+      setLocNhom([])
+      return
+    }
+    const con = locNhom.filter((k) => dsBu.some((b) => (locBu === 'all' || b.bu === locBu) && b.nhom.some((x) => `${b.bu}|${x.nhom}` === k)))
+    if (con.length !== locNhom.length) setLocNhom(con)
   }, [data, dsBu, locBu, locNhom])
 
   const view = useMemo(() => {
     if (!data) return null
-    const coLoc = locBu !== 'all'
-    const rows = coLoc ? data.rows.filter((r) => r.bu === locBu && (locNhom === 'all' || r.nhom_sp === locNhom)) : data.rows
-    const periods = coLoc
-      ? data.periods.map((p) => ({ ...p, bang: locBang(p.bang, rows.map((r) => [r.bu, r.nhom_sp]), locNhom !== 'all') }))
-      : data.periods
-    const tenLoc = coLoc ? [data.ten.bu(locBu), locNhom !== 'all' && data.ten.nhom(locBu, locNhom)].filter(Boolean).join(' · ') : ''
+    const coLoc = locBu !== 'all' || locNhom.length > 0
+    const rows = coLoc ? data.rows.filter((r) => (locBu === 'all' || r.bu === locBu) && trongNhom(r.bu, r.nhom_sp)) : data.rows
+    const loc = (ps) => (coLoc ? ps.map((p) => ({ ...p, bang: locBang(p.bang, rows.map((r) => [r.bu, r.nhom_sp]), locNhom.length > 0) })) : ps)
+    const periods = loc(data.periods)
+    // Tab Xu hướng: tối đa 6 kỳ liên tiếp; bỏ các kỳ đầu chưa có số liệu
+    const ps6 = loc(data.periodsXh)
+    const dau = ps6.findIndex((p) => p.nguon !== 'Chưa có số liệu')
+    const periodsXh = dau < 0 ? [] : ps6.slice(dau)
+    const tenNhom = locNhom.map((k) => {
+      const i = k.indexOf('|')
+      return data.ten.nhom(k.slice(0, i), k.slice(i + 1))
+    })
+    const tenLoc = coLoc
+      ? [locBu !== 'all' && data.ten.bu(locBu), tenNhom.length && (tenNhom.length <= 3 ? tenNhom.join(', ') : `${tenNhom.length} nhóm SP`)]
+          .filter(Boolean)
+          .join(' · ')
+      : ''
     const model = { ...dungMoHinh(rows, periods, data.ten), khoiTen: tenKhoi(khoi) + (tenLoc ? ` · ${tenLoc}` : '') }
     const canhBao = canhBaoTonDong(model.khoi, periods)
     const nhanKy = nhanCacKy(periods, cycledate)
-    return { model, canhBao, nhanKy, periods, tenLoc }
-  }, [data, khoi, cycledate, locBu, locNhom])
+    const modelXh = { ...dungMoHinh(rows, periodsXh, data.ten), khoiTen: model.khoiTen }
+    return { model, canhBao, nhanKy, periods, tenLoc, periodsXh, modelXh, nhanKyXh: nhanCacKy(periodsXh, cycledate) }
+  }, [data, khoi, cycledate, locBu, locNhom, trongNhom])
 
   // Drill mức khối khi đang lọc: thu về BU / nhóm SP đang lọc
   const onDrill = useCallback(
@@ -226,20 +250,22 @@ function Dashboard({ user, onDangXuat }) {
         x.bu = locBu
         x.buTen = data?.ten.bu(locBu)
       }
-      if (locNhom !== 'all' && x.bu === locBu && !x.nhom) {
-        x.nhom = locNhom
-        x.nhomTen = data?.ten.nhom(locBu, locNhom)
+      if (motNhom && !x.nhom && (!x.bu || x.bu === motNhom.bu)) {
+        x.bu = motNhom.bu
+        x.buTen = data?.ten.bu(motNhom.bu)
+        x.nhom = motNhom.nhom
+        x.nhomTen = data?.ten.nhom(motNhom.bu, motNhom.nhom)
       }
       setDrill(x)
     },
-    [locBu, locNhom, data],
+    [locBu, motNhom, data],
   )
   // ←/→ ở tab Báo cáo giải trình: chuyển BU như chuyển slide
   const chuyenBu = useCallback(
     (buoc) => {
       const ds = ['all', ...dsBu.map((g) => g.bu)]
       setLocBu(ds[(ds.indexOf(locBu) + buoc + ds.length) % ds.length])
-      setLocNhom('all')
+      setLocNhom([])
     },
     [dsBu, locBu],
   )
@@ -298,7 +324,7 @@ function Dashboard({ user, onDangXuat }) {
   const [moTrangThai, setMoTrangThai] = useState(null)
   const xemBienDong = useCallback((k, b, n) => {
     if (b) setLocBu(b)
-    if (b) setLocNhom(n || 'all')
+    if (b) setLocNhom(n ? [`${b}|${n}`] : [])
     setMoTrangThai({ value: k, lan: Date.now() })
     setTab('chi_tiet_gt')
     nho('inv.tab', 'chi_tiet_gt')
@@ -317,8 +343,8 @@ function Dashboard({ user, onDangXuat }) {
   const heSoDu = useMemo(() => dongHeSo(modelDu, std, gths, gtsp, loGt), [modelDu, std, gths, gtsp, loGt])
   const heSoTheo = useMemo(() => new Map(heSoDu.map((d) => [`${d.bu}|${d.nhom_sp}`, d])), [heSoDu])
   const heSoLoc = useMemo(
-    () => heSoDu.filter((d) => (locBu === 'all' || d.bu === locBu) && (locNhom === 'all' || d.nhom_sp === locNhom)),
-    [heSoDu, locBu, locNhom],
+    () => heSoDu.filter((d) => (locBu === 'all' || d.bu === locBu) && trongNhom(d.bu, d.nhom_sp)),
+    [heSoDu, locBu, trongNhom],
   )
   const taiLaiGtHeSo = async () => {
     const [a, b] = await Promise.all([layGiaiTrinhHeSo(cycledate), layGiaiTrinhHeSoSp(cycledate)])
@@ -399,31 +425,24 @@ function Dashboard({ user, onDangXuat }) {
                 options={[{ value: 'all', label: 'Tất cả' }, ...dsBu.map((g) => ({ value: g.bu, label: g.ten }))]}
                 onChange={(v) => {
                   setLocBu(v)
-                  setLocNhom('all')
+                  setLocNhom([])
                 }}
               />
-              <FilterSelect
+              <FilterMulti
                 label="Nhóm SP"
-                value={locNhom === 'all' ? 'all' : `${locBu}|${locNhom}`}
-                options={[
-                  { value: 'all', label: 'Tất cả' },
-                  ...dsBu
-                    .filter((g) => locBu === 'all' || g.bu === locBu)
-                    .flatMap((g) => g.nhom.map((n) => ({ value: `${g.bu}|${n.nhom}`, label: n.ten, hint: locBu === 'all' ? g.ten : undefined }))),
-                ]}
-                onChange={(v) => {
-                  if (v === 'all') return setLocNhom('all')
-                  const i = v.indexOf('|')
-                  setLocBu(v.slice(0, i))
-                  setLocNhom(v.slice(i + 1))
-                }}
+                donVi="nhóm"
+                values={locNhom}
+                options={dsBu
+                  .filter((g) => locBu === 'all' || g.bu === locBu)
+                  .flatMap((g) => g.nhom.map((n) => ({ value: `${g.bu}|${n.nhom}`, label: n.ten, group: locBu === 'all' ? g.ten : undefined })))}
+                onChange={setLocNhom}
               />
-              {locBu !== 'all' && (
+              {(locBu !== 'all' || locNhom.length > 0) && (
                 <button
                   type="button"
                   onClick={() => {
                     setLocBu('all')
-                    setLocNhom('all')
+                    setLocNhom([])
                   }}
                   className="text-[12px] font-medium text-blue-600 hover:underline"
                 >
@@ -542,7 +561,7 @@ function Dashboard({ user, onDangXuat }) {
                 khoi={khoi}
                 model={view.model}
                 bu={locBu}
-                nhom={locNhom}
+                nhom={nhomSet}
                 tenLoc={view.tenLoc}
                 onChuyenBu={chuyenBu}
                 xuatRef={xuatGt}
@@ -555,7 +574,7 @@ function Dashboard({ user, onDangXuat }) {
             ) : tab === 'excel' ? (
               <div className="space-y-4">
                 {tenGt && (
-                  <BienDongGiaiTrinh rows={gtRows} daXuLy={daXuLy} ten={tenGt} bu={locBu} nhom={locNhom} onXem={xemBienDong} />
+                  <BienDongGiaiTrinh rows={gtRows} daXuLy={daXuLy} ten={tenGt} bu={locBu} nhom={nhomSet} onXem={xemBienDong} />
                 )}
                 {view.model.bus.map((g) => (
                   <Panel
@@ -587,15 +606,12 @@ function Dashboard({ user, onDangXuat }) {
                   </div>
                 }
               >
-                <CompactTable model={view.model} periods={view.periods} tab={tab} onDrill={onDrill} />
+                <CompactTable model={view.modelXh} periods={view.periodsXh} tab={tab} onDrill={onDrill} />
               </Panel>
             )}
 
             {tab === 'so_sanh' && (
-              <div className="grid gap-4 xl:grid-cols-2">
-                <CanhBaoTonDong khoiTen={view.model.khoiTen} cot={view.canhBao} nhanKy={view.nhanKy} />
-                <HeSoTonKho khoiTen={view.model.khoiTen} model={view.model} periods={view.periods} nhanKy={view.nhanKy} />
-              </div>
+              <HeSoTonKho khoiTen={view.model.khoiTen} model={view.modelXh} periods={view.periodsXh} nhanKy={view.nhanKyXh} heSoTc={heSoTheo} />
             )}
           </>
         )}

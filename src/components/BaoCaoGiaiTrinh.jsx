@@ -647,7 +647,7 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
   const thangNay = thangCua(cycledate)
   // Lọc BU / nhóm SP theo bộ lọc chung trên header
   const theoBu = useMemo(
-    () => (rows || []).filter((r) => (bu === 'all' || r.bu === bu) && (nhom === 'all' || r.nhom_sp === nhom)),
+    () => (rows || []).filter((r) => (bu === 'all' || r.bu === bu) && (!nhom.size || nhom.has(`${r.bu}|${r.nhom_sp}`))),
     [rows, bu, nhom],
   )
   const loaiHien = useMemo(() => (loai === 'all' ? DS_LOAI : DS_LOAI.filter((l) => l.key === loai)), [loai])
@@ -732,11 +732,14 @@ export default function BaoCaoGiaiTrinh({ phan = 'bao_cao', cycledate, khoi, mod
   // Mở chi tiết lô của 1 sản phẩm: mọi loại (gộp, mỗi lô 1 dòng) hoặc loại đang chọn ở thẻ
   const drillSp = (g) => {
     const b = g.bu.size === 1 ? [...g.bu][0] : bu !== 'all' ? bu : undefined
+    // nhom: Set khoá 'bu|nhom_sp' đang lọc; drill theo nhóm chỉ khi lọc đúng 1 nhóm của BU này
+    const k1 = nhom.size === 1 ? [...nhom][0] : null
+    const n1 = k1 && b && k1.startsWith(`${b}|`) ? k1.slice(b.length + 1) : undefined
     onDrill({
       bu: b,
       buTen: b ? ten.bu(b) : undefined,
-      nhom: nhom !== 'all' ? nhom : undefined,
-      nhomTen: nhom !== 'all' && b ? ten.nhom(b, nhom) : undefined,
+      nhom: n1,
+      nhomTen: n1 ? ten.nhom(b, n1) : undefined,
       cot: loai === 'all' ? LOAI_GOP : loai,
       label: loai === 'all' ? 'Mọi loại cần giải trình' : LOAI.get(loai)?.label,
       dongSp: g.ten,

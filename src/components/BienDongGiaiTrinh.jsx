@@ -19,7 +19,8 @@ export default function BienDongGiaiTrinh({ rows, daXuLy, ten, bu, nhom, onXem }
   const [moXl, setMoXl] = useState(false)
   // BU đang mở xuống nhóm SP; đang lọc 1 BU thì luôn mở
   const [moBu, setMoBu] = useState(() => new Set())
-  const trongLoc = (r) => (bu === 'all' || r.bu === bu) && (nhom === 'all' || r.nhom_sp === nhom)
+  // nhom: Set khoá 'bu|nhom_sp' đang lọc (rỗng = tất cả)
+  const trongLoc = (r) => (bu === 'all' || r.bu === bu) && (!nhom.size || nhom.has(`${r.bu}|${r.nhom_sp}`))
   const xl = useMemo(() => (daXuLy || []).filter((r) => r.ket_qua === 'da_xu_ly' && trongLoc(r)), [daXuLy, bu, nhom]) // eslint-disable-line react-hooks/exhaustive-deps
   const chuyen = useMemo(() => (daXuLy || []).filter((r) => r.ket_qua === 'chuyen_loai' && trongLoc(r)).length, [daXuLy, bu, nhom]) // eslint-disable-line react-hooks/exhaustive-deps
   const kyTruoc = daXuLy?.[0]?.ky_truoc

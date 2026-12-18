@@ -8,24 +8,29 @@ export const NGUONG = { he_so: 6, pct_clc: 0.2, pct_xau: 0.03 }
 
 /**
  * Cấu hình cột cho từng tab. Mỗi cột:
- *   val(r)  giá trị;  fmt  tr | pct | hs | delta | deltaTr | spark
+ *   val(r)  giá trị;  fmt  tr | pct | hs | vs | spark
  *   drill   mã cột drill-down (null = toàn bộ), bỏ trống = không drill
  *   bar     vẽ thanh dữ liệu trong ô;  share  ghi tỷ trọng/tổng tồn dưới số (dòng BU, khối)
  *   warn(r) tô nền cảnh báo
  */
-export function cotTheoTab(tab, periods) {
+export function cotTheoTab(tab, periods, tongTon) {
   const p3 = periods[periods.length - 1]
-  const p2 = periods[periods.length - 2]
   switch (tab) {
     case 'so_sanh':
       return [
         ...periods.map((p, i) => ({ key: 'ls' + i, label: fmtNgay(p.ky), sub: p.nguon === 'Chưa có số liệu' ? 'chưa có' : null, val: (r) => r.lich_su[i], fmt: 'tr', muted: true })),
         { key: 'tong_kd', label: 'Kỳ này', val: (r) => r.tong_kd, fmt: 'tr', strong: true, drill: null },
-        { key: 'xu_huong', label: 'Xu hướng 4 kỳ', val: (r) => [...r.lich_su, r.tong_kd], fmt: 'spark' },
-        { key: 'd_tr', label: `Δ so ${p3 ? fmtNgay(p3.ky) : 'kỳ trước'}`, val: (r) => (r.ky_truoc == null ? null : r.tong_kd - r.ky_truoc), fmt: 'deltaTr' },
-        { key: 'd_pct', label: '% so kỳ trước', val: (r) => r.pct_ky_truoc, fmt: 'delta' },
-        { key: 'd_sd', label: `% Δ đang SD so ${p2 ? fmtNgay(p2.ky) : '2 kỳ trước'}`, val: (r) => r.pct_dang_sd_2t, fmt: 'delta' },
-        { key: 'd_xau', label: `% Δ hàng xấu so ${p2 ? fmtNgay(p2.ky) : '2 kỳ trước'}`, val: (r) => r.pct_xau_2t, fmt: 'delta' },
+        // tỷ trọng kỳ này trong tổng tồn các nhóm đang xem (theo bộ lọc BU / nhóm SP)
+        { key: 'ty_trong', label: '% trong tổng tồn', val: (r) => (tongTon && r.tong_kd != null ? r.tong_kd / tongTon : null), fmt: 'pct' },
+        { key: 'xu_huong', label: 'Xu hướng', val: (r) => [...r.lich_su, r.tong_kd], fmt: 'spark' },
+        // chênh lệch so kỳ trước liền kề: ▲ 21 (21,3%)
+        {
+          key: 'vs',
+          label: 'vs kỳ trước',
+          sub: p3 ? fmtNgay(p3.ky) : null,
+          val: (r) => (r.ky_truoc == null || r.tong_kd == null ? null : { d: r.tong_kd - r.ky_truoc, p: r.pct_ky_truoc }),
+          fmt: 'vs',
+        },
       ]
     default:
       return []
@@ -79,7 +84,7 @@ function dongLoai(l, r, periods, bu, nhom) {
   const cur = congNull(keys.map((k) => r[k]))
   const lich_su = periods.map((p) => congNull(keys.map((k) => p.bang.get(bu, nhom, k))))
   const truoc = lich_su[lich_su.length - 1]
-  return { tong_kd: cur, lich_su, ky_truoc: truoc, pct_ky_truoc: pct(cur, truoc), pct_dang_sd_2t: null, pct_xau_2t: null }
+  return { tong_kd: cur, lich_su, ky_truoc: truoc, pct_ky_truoc: pct(cur, truoc) }
 }
 
 function Spark({ values }) {
@@ -100,20 +105,21 @@ function Spark({ values }) {
   )
 }
 
-function Delta({ v, tr }) {
-  if (v == null || !Number.isFinite(v) || Math.abs(v) < (tr ? 0.5 : 0.0005)) return <span className="text-slate-300">·</span>
-  const up = v > 0
+/** ▲ 21 (21,3%): tăng đỏ, giảm xanh (tồn tăng là xấu). */
+function VsKyTruoc({ v }) {
+  if (!v || !Number.isFinite(v.d) || Math.abs(v.d) < 0.5) return <span className="text-slate-300">·</span>
+  const up = v.d > 0
   return (
     <span className={`font-medium ${up ? 'text-red-600' : 'text-emerald-700'}`}>
-      {up ? '▲' : '▼'} {tr ? fmtTr(Math.abs(v)) : fmtPct(Math.abs(v))}
+      {up ? '▲' : '▼'} {fmtTr(Math.abs(v.d))}
+      {v.p != null && Number.isFinite(v.p) && <span className="font-normal"> ({fmtPct(Math.abs(v.p))})</span>}
     </span>
   )
 }
 
 function GiaTri({ c, v }) {
   if (c.fmt === 'spark') return <Spark values={v} />
-  if (c.fmt === 'delta') return <Delta v={v} />
-  if (c.fmt === 'deltaTr') return <Delta v={v} tr />
+  if (c.fmt === 'vs') return <VsKyTruoc v={v} />
   if (v == null || !Number.isFinite(v)) return <span className="text-slate-300">·</span>
   if (c.fmt === 'pct') return fmtPct(v)
   if (c.fmt === 'hs') return fmtHs(v)
@@ -124,7 +130,7 @@ export default function CompactTable({ model, periods, tab, onDrill }) {
   // ẩn cột không có giá trị nào (vd kỳ cũ chỉ có tổng tồn, chưa có tách đang SD/hàng xấu)
   const cols = useMemo(() => {
     const rows = [model.khoi, ...model.bus.flatMap((g) => [g.tong, ...g.nhom])]
-    return cotTheoTab(tab, periods).filter((c) => c.fmt === 'spark' || rows.some((r) => c.val(r) != null))
+    return cotTheoTab(tab, periods, model.khoi.tong_kd).filter((c) => c.fmt === 'spark' || rows.some((r) => c.val(r) != null))
   }, [tab, periods, model])
   const [mo, setMo] = useState(() => new Set())
   // nhóm SP đang mở loại hàng ('bu|nhom') và loại đang mở chi tiết ('bu|nhom|loai')
